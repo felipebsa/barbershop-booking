@@ -1,0 +1,75 @@
+# Agendamento para barbearia
+
+[English](README.md)
+
+Site de agendamento para barbearia: calendário semanal, horário que só é confirmado depois do pagamento no Pix e painel do dono. A marca da demonstração, Quinta Navalha, é inventada.
+
+FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um serviço só: o FastAPI entrega também o site.
+
+**Situação:** testado com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.
+
+## Rodar no computador
+
+```bash
+docker compose up -d
+
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+cp .env.example .env        # preencha ADMIN_PASSWORD e SESSION_SECRET
+alembic upgrade head
+uvicorn app.main:app --reload
+
+cd ../frontend              # em outro terminal
+npm install
+npm run dev                 # http://localhost:4321 e http://localhost:4321/painel
+```
+
+Testes: `pytest` dentro de `backend`.
+
+## Primeiros passos no painel
+
+1. **Serviços**: cadastre nome, preço e quantos horários seguidos cada um ocupa (luzes = 2).
+2. **Montar horários**: escolha dias, abertura, fechamento, almoço e minutos por horário.
+3. **Repetir semana**: copia para as próximas semanas. Depois ajuste folgas em **Abrir e fechar**.
+4. Cliente fixo: toque no horário livre e use **Repetir toda semana**.
+
+Nome, WhatsApp, endereço, fotos e os prazos de atraso e desistência ficam em `frontend/src/barbearia.ts`. A devolução é sempre decisão do dono: no painel, toque na reserva e escolha cancelar com ou sem devolver o Pix.
+
+## Como a reserva funciona
+
+| Momento | O que acontece |
+|---|---|
+| Tocou no horário | Bloqueado por 2 minutos para digitar o apelido |
+| Gerou o Pix | Mais 5 minutos para pagar |
+| Pagou | O sistema consulta o Mercado Pago e confirma |
+| Não pagou | A cobrança é cancelada e o horário volta para a agenda |
+| Pagou atrasado | Recupera o horário se ainda estiver livre; se não, devolve o Pix |
+
+O bloqueio é feito no PostgreSQL (`SELECT ... FOR UPDATE`), então dois cliques no mesmo instante têm um vencedor só. As regras estão em `backend/app/booking.py`.
+
+## Publicar no Railway
+
+1. Crie um projeto a partir deste repositório e adicione um PostgreSQL.
+2. No serviço do site, em Variables:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `ADMIN_PASSWORD` = senha do painel, com 8 caracteres ou mais
+   - `SESSION_SECRET` = saída de `openssl rand -hex 32`
+   - `PAYMENT_PROVIDER` = `simulated` para testar
+3. Gere o domínio em Settings > Networking. Deixe uma réplica só.
+
+**Com `simulated`, qualquer pessoa confirma reserva sem pagar.** Não divulgue o link antes de trocar.
+
+## Ligar o Pix de verdade
+
+Tudo na conta Mercado Pago do dono da barbearia, que precisa ter uma chave Pix cadastrada:
+
+1. Em Suas integrações, crie uma aplicação (Checkout API, Orders).
+2. Em Webhooks, aponte para `https://SEU-DOMINIO/api/webhooks/mercadopago`, evento **Order**, e copie a assinatura secreta.
+3. No Railway: `PAYMENT_PROVIDER=mercadopago`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_PAYER_EMAIL`.
+4. Para testar antes, use o token de teste com `MP_TEST=true`. O cancelamento de cobrança não funciona com token de teste, então a reserva não paga demora 2 minutos a mais para soltar.
+5. Faça uma reserva real de valor baixo, confira o saldo e cancele pelo painel para testar a devolução.
+
+## Demonstração estática no Netlify
+
+A pasta `demo/` tem uma versão do site e do painel que roda sem servidor nem banco. O `netlify.toml` já aponta o Netlify para ela. É uma foto do momento: não muda quando `frontend/` muda.
