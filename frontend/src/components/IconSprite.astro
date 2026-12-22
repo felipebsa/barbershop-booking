@@ -1,0 +1,15 @@
+---
+// Junta os SVGs de src/icons em um bloco só. Cada um é usado com <Icon name="arquivo" />.
+const files = import.meta.glob<string>("../icons/*.svg", { query: "?raw", import: "default", eager: true });
+const symbols = Object.entries(files).map(([path, svg]) => {
+  const name = path.split("/").pop()!.replace(".svg", "");
+  const body = svg.replace(/<title>.*?<\/title>/, "").match(/<svg[^>]*>([\s\S]*)<\/svg>/)![1];
+  const line = svg.includes('fill="none"');
+  const paint = line
+    ? 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+    : 'fill="currentColor"';
+  return `<symbol id="i-${name}" viewBox="0 0 24 24" ${paint}>${body.replace(/\s+/g, " ")}</symbol>`;
+});
+---
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" set:html={symbols.join("")} />

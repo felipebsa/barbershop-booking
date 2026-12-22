@@ -1,0 +1,174 @@
+---
+import Icon from "../components/Icon.astro";
+import Base from "../layouts/Base.astro";
+import { barbearia } from "../barbearia";
+---
+
+<Base title={`Painel, ${barbearia.nome}`} noindex>
+  <main id="login" class="mx-auto grid min-h-svh max-w-sm content-center gap-8 px-5" hidden>
+    <img src={barbearia.logo} width="88" height="88" alt="" />
+    <h1 class="text-4xl">Painel da agenda</h1>
+    <form id="login-form" class="grid gap-4">
+      <label class="grid gap-2 font-semibold">
+        Senha
+        <input class="field font-normal" name="password" type="password" id="password" required autocomplete="current-password" />
+      </label>
+      <button class="btn"><Icon name="lock-open" />Entrar</button>
+      <p id="login-error" class="font-semibold text-red" role="alert" hidden></p>
+    </form>
+  </main>
+
+  <div id="panel" hidden>
+    <header class="flex flex-wrap items-center gap-x-8 gap-y-2 bg-ink px-5 py-3 text-white md:px-8">
+      <img src={barbearia.logo} width="44" height="44" alt={barbearia.nome} />
+      <nav class="flex gap-6 font-semibold">
+        <button class="tab with-icon py-3" data-tab="agenda" aria-pressed="true"><Icon name="calendar-days" />Agenda</button>
+        <button class="tab with-icon py-3" data-tab="services" aria-pressed="false"><Icon name="scissors" />Serviços</button>
+      </nav>
+      <div class="ml-auto flex gap-6">
+        <a class="link with-icon py-3" href="/"><Icon name="store" />Ver site</a>
+        <button id="logout" class="link with-icon py-3"><Icon name="log-out" />Sair</button>
+      </div>
+    </header>
+
+    <p id="notice" class="sticky top-0 z-10 px-5 py-3 font-semibold text-white md:px-8" role="status" hidden></p>
+    <p id="refunds" class="bg-red px-5 py-3 font-semibold text-white md:px-8" hidden></p>
+
+    <main id="tab-agenda" class="px-5 py-6 md:px-8">
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-4">
+        <div class="flex gap-2">
+          <button id="previous" class="btn btn-line size-12 min-h-0 p-0" aria-label="Semana anterior">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.5 4 6.5 10l6 6" /></svg>
+          </button>
+          <button id="next" class="btn btn-line size-12 min-h-0 p-0" aria-label="Próxima semana">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4 6 6-6 6" /></svg>
+          </button>
+        </div>
+        <div>
+          <h1 id="week-label" class="font-sans! text-xl! font-semibold! tracking-normal!"></h1>
+          <p id="summary" class="num mt-1 text-mute"></p>
+          <p class="mt-1 flex flex-wrap gap-x-5 text-mute">
+            <span class="with-icon"><Icon name="pix" class="text-navy" />já pagou</span>
+            <span class="with-icon"><Icon name="banknote" class="text-navy" />cobrar no local</span>
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 md:ml-auto">
+          <button id="open-fill" class="btn btn-line min-h-12 px-4"><Icon name="calendar-plus" />Montar horários</button>
+          <button id="open-copy" class="btn btn-line min-h-12 px-4"><Icon name="repeat" />Repetir semana</button>
+          <button id="edit" class="btn btn-line min-h-12 px-4" aria-pressed="false"></button>
+        </div>
+      </div>
+      <p id="hint" class="mt-5 bg-navy px-4 py-3 text-white" hidden></p>
+      <div id="tabs" class="mt-6 mb-4 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
+      <div id="grid" class="mt-6 min-[56rem]:grid min-[56rem]:grid-cols-7 min-[56rem]:gap-2"></div>
+    </main>
+
+    <main id="tab-services" class="max-w-3xl px-5 py-8 md:px-8" hidden>
+      <h1 class="text-3xl">Serviços</h1>
+      <p class="mt-3 max-w-[60ch] text-mute">Um serviço demorado, como luzes, pode ocupar mais de um horário seguido. Mudar o preço não altera o que já foi reservado.</p>
+      <div id="services" class="mt-8 grid gap-6"></div>
+      <button id="add-service" class="btn btn-line mt-6"><Icon name="plus" />Adicionar serviço</button>
+    </main>
+  </div>
+
+  <dialog id="slot-sheet" class="sheet" aria-labelledby="slot-title">
+    <div class="flex min-h-full flex-col gap-6">
+      <h2 id="slot-title" class="text-3xl"></h2>
+      <dl id="slot-details" class="grid grid-cols-[1fr_auto] gap-4 border-y-[1.5px] border-ink py-4 text-lg"></dl>
+
+      <form id="book-form" class="grid gap-4">
+        <label class="grid gap-2 font-semibold">
+          Nome ou apelido
+          <input class="field font-normal" name="nickname" required minlength="2" maxlength="40" autocomplete="off" />
+        </label>
+        <label class="grid gap-2 font-semibold">
+          Serviço
+          <select class="field font-normal" name="service_id" required></select>
+        </label>
+        <label class="grid gap-2 font-semibold">
+          Repetir toda semana
+          <select class="field font-normal" name="weeks">
+            <option value="1">Não, só desta vez</option>
+            <option value="4">Por 4 semanas</option>
+            <option value="8">Por 8 semanas</option>
+            <option value="12">Por 12 semanas</option>
+          </select>
+        </label>
+        <button class="btn"><Icon name="check" />Marcar sem Pix</button>
+      </form>
+      <button id="slot-close" class="btn btn-line" type="button"><Icon name="lock" />Fechar este horário</button>
+
+      <button id="slot-move" class="btn" type="button"><Icon name="calendar-sync" />Mudar horário</button>
+      <button id="slot-cancel" class="btn btn-line" type="button"></button>
+      <button id="slot-keep" class="btn btn-line" type="button"></button>
+      <button class="link with-icon mt-auto self-start py-3 font-semibold" data-dismiss type="button"><Icon name="arrow-left" />Voltar</button>
+    </div>
+  </dialog>
+
+  <dialog id="fill-sheet" class="sheet" aria-labelledby="fill-title">
+    <form id="fill-form" class="flex min-h-full flex-col gap-6">
+      <h2 id="fill-title" class="text-3xl">Montar horários</h2>
+      <p class="text-mute">Vale para a semana que está na tela. Troca os horários livres dos dias marcados e mantém quem já reservou.</p>
+      <fieldset>
+        <legend class="mb-2 font-semibold">Dias</legend>
+        <div id="fill-days" class="grid grid-cols-7 gap-1"></div>
+      </fieldset>
+      <div class="grid grid-cols-2 gap-4 font-semibold">
+        <label class="grid gap-2">Abre às <input class="field font-normal" type="time" name="start" value="08:00" required /></label>
+        <label class="grid gap-2">Fecha às <input class="field font-normal" type="time" name="end" value="20:00" required /></label>
+        <label class="grid gap-2">Almoço das <input class="field font-normal" type="time" name="break_start" value="13:15" /></label>
+        <label class="grid gap-2">até <input class="field font-normal" type="time" name="break_end" value="14:00" /></label>
+        <label class="col-span-2 grid gap-2">Minutos por horário <input class="field font-normal" type="number" name="minutes" min="10" max="240" step="5" required /></label>
+      </div>
+      <button class="btn"><Icon name="calendar-plus" />Abrir horários</button>
+      <button class="link with-icon mt-auto self-start py-3 font-semibold" data-dismiss type="button"><Icon name="arrow-left" />Voltar</button>
+    </form>
+  </dialog>
+
+  <dialog id="copy-sheet" class="sheet" aria-labelledby="copy-title">
+    <form id="copy-form" class="flex min-h-full flex-col gap-6">
+      <h2 id="copy-title" class="text-3xl">Repetir semana</h2>
+      <p class="text-mute">As próximas semanas ficam com os mesmos horários desta. Reservas já feitas nelas são mantidas, e as reservas desta semana não são copiadas.</p>
+      <label class="grid gap-2 font-semibold">
+        Quantas semanas à frente
+        <input class="field font-normal" type="number" name="weeks" min="1" max="12" value="4" required />
+      </label>
+      <button class="btn"><Icon name="repeat" />Repetir</button>
+      <button class="link with-icon mt-auto self-start py-3 font-semibold" data-dismiss type="button"><Icon name="arrow-left" />Voltar</button>
+    </form>
+  </dialog>
+</Base>
+
+<script>
+  import "../scripts/panel";
+</script>
+
+<style is:global>
+  .tab[aria-pressed="true"] { box-shadow: inset 0 -3px var(--color-red); }
+  #edit[aria-pressed="true"] { background: var(--color-navy); color: white; box-shadow: none; }
+  .cells { display: grid; gap: 0.375rem; }
+  .cell {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr auto;
+    align-items: center;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.25rem 0.75rem;
+    text-align: left;
+    line-height: 1.2;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.15s, color 0.15s;
+  }
+  .cell > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell.free { background: white; }
+  .cell.booked { background: var(--color-navy); color: white; font-weight: 600; }
+  .cell.booked.unpaid { background: #cfdaf0; color: var(--color-ink); }
+  .cell.held { background: repeating-linear-gradient(115deg, #dfe3e3 0 8px, #cdd4d4 8px 16px); }
+  .cell.past { opacity: 0.55; }
+  .cell.closed { color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
+  .cell.free:hover:not(:disabled), .cell.closed:hover { background: var(--color-red); color: white; box-shadow: none; }
+  @media (width >= 56rem) {
+    .cell { font-size: 0.9375rem; padding: 0.25rem 0.5rem; grid-template-columns: 2.9rem 1fr auto; min-height: 2.75rem; }
+  }
+</style>

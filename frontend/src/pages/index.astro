@@ -1,0 +1,215 @@
+---
+import Icon from "../components/Icon.astro";
+import Base from "../layouts/Base.astro";
+import { barbearia as b } from "../barbearia";
+
+// Primeira palavra acima do cilindro, o resto abaixo.
+const [first, ...others] = b.nome.split(" ");
+const rest = others.join(" ");
+const longest = Math.max(first.length, rest.length, 5);
+const whatsapp = b.whatsapp && `https://wa.me/${b.whatsapp}`;
+const { horasParaCancelar: horas, toleranciaMinutos: tolerancia } = b.regras;
+const rules = [
+  ["calendar-sync", `Até ${horas} horas antes`, "Escolha outro horário ou receba o valor todo de volta."],
+  ["calendar-x", `Com menos de ${horas} horas`, "Dá para remarcar uma vez. Se desistir, a devolução não é automática: fale com a barbearia."],
+  ["timer", "Se você atrasar", `A tolerância é de ${tolerancia} minutos. Depois disso, atendemos se couber ou remarcamos. Quem falta sem avisar perde o horário.`],
+  ["store", "Se a barbearia cancelar", "Você escolhe entre outro horário e o dinheiro de volta."],
+];
+const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
+---
+
+<Base title={`${b.nome}, barbearia em ${b.cidade}`} description={b.descricao}>
+  <header
+    class="flex min-h-svh flex-col overflow-hidden bg-ink text-white"
+    style={`--name: min(calc(106vw / ${longest}), ${rest ? 24 : 34}svh)`}
+  >
+    <nav class="flex items-center justify-between gap-6 px-5 pt-4 font-semibold md:px-10 md:pt-6">
+      <img src={b.logo} width="68" height="68" alt={`Logo ${b.nome}`} />
+      <div class="flex gap-6">
+        <a class="link with-icon py-3" href="#agenda"><Icon name="calendar-days" />Horários</a>
+        {whatsapp && <a class="link with-icon py-3" href={whatsapp}><Icon name="whatsapp" />WhatsApp</a>}
+      </div>
+    </nav>
+
+    <h1 class="mt-auto flex flex-col items-center pt-6 uppercase" aria-label={b.nome}>
+      <span class="hero-name">{first}</span>
+      <span class="pole relative my-[1.5svh] block h-[clamp(6.5rem,19svh,13rem)] w-full text-[clamp(1.5rem,4vw,3.5rem)]" aria-hidden="true">
+        <canvas id="pole" class="absolute inset-0 size-full"></canvas>
+      </span>
+      {rest && <span class="hero-name">{rest}</span>}
+    </h1>
+
+    <div class="mt-auto grid items-end gap-6 px-5 pt-8 pb-7 md:grid-cols-[1fr_auto] md:px-10 md:pb-9">
+      <p class="max-w-[26ch] text-xl leading-tight font-semibold text-balance md:text-3xl">
+        Escolha o horário, pague no Pix e só apareça na hora.
+      </p>
+      <div class="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <p>
+          Próximo horário livre
+          <strong id="next-free" class="num block min-h-[1.3em] text-xl leading-tight"></strong>
+        </p>
+        <a class="btn btn-red" href="#agenda"><Icon name="calendar-days" />Escolher horário</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="agenda" class="px-5 pt-20 pb-24 md:px-10 md:pt-28">
+      <p id="booked" class="mb-12 bg-navy px-5 py-4 text-lg font-semibold text-white" role="status" hidden>
+        <span id="booked-text"></span>
+      </p>
+
+      <div class="grid gap-x-16 gap-y-8 md:grid-cols-[1fr_1.6fr]">
+        <div>
+          <h2 class="text-[clamp(2.25rem,5vw,4.5rem)]">Marque o seu</h2>
+          <ol class="mt-6 grid gap-4 text-lg font-semibold">
+            <li class="with-icon"><Icon name="scissors" class="text-red" />Escolha o serviço</li>
+            <li class="with-icon"><Icon name="calendar-check" class="text-red" />Toque em um horário livre</li>
+            <li class="with-icon"><Icon name="pix" class="text-[#0b7d73]" />Pague no Pix e está marcado</li>
+          </ol>
+        </div>
+        <fieldset>
+          <legend class="sr-only">Serviço</legend>
+          <div id="services" class="border-b-[1.5px] border-ink"></div>
+        </fieldset>
+      </div>
+
+      <p id="agenda-notice" class="mt-10 bg-red px-5 py-4 font-semibold text-white" role="alert" hidden></p>
+
+      <div id="agenda-body" class="mt-14" hidden>
+        <div class="mb-6 flex items-center justify-between gap-4">
+          <p id="week-label" class="num text-xl font-semibold md:text-2xl" aria-live="polite"></p>
+          <div class="flex gap-2">
+            <button id="week-previous" class="btn btn-line size-12 min-h-0 p-0" aria-label="Semana anterior">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.5 4 6.5 10l6 6" /></svg>
+            </button>
+            <button id="week-next" class="btn btn-line size-12 min-h-0 p-0" aria-label="Próxima semana">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4 6 6-6 6" /></svg>
+            </button>
+          </div>
+        </div>
+        <p class="mb-5 flex gap-6" aria-hidden="true">
+          <span class="with-icon"><span class="size-5 rounded-xs bg-white"></span>livre</span>
+          <span class="with-icon text-mute"><span class="line-through">00:00</span>ocupado</span>
+        </p>
+        <div id="day-tabs" class="mb-5 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
+        <p id="week-empty" class="mb-6" hidden>Nenhum horário livre nesta semana para este serviço.</p>
+        <div id="week-grid" class="min-[56rem]:grid min-[56rem]:grid-cols-7 min-[56rem]:gap-3"></div>
+        <p id="rules" class="mt-8 max-w-[60ch] text-mute"></p>
+      </div>
+      <noscript><p class="mt-10">A agenda precisa de JavaScript ligado no navegador.</p></noscript>
+    </section>
+
+    <section class="px-5 pb-24 md:px-10 md:pb-28">
+      <h2 class="text-3xl md:text-5xl">Se precisar mudar</h2>
+      <dl class="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+        {rules.map(([symbol, when, what]) => (
+          <div class="border-t-[1.5px] border-ink pt-4">
+            <dt class="with-icon text-xl leading-tight font-semibold"><Icon name={symbol} />{when}</dt>
+            <dd class="mt-2 max-w-[38ch] text-mute">{what}</dd>
+          </div>
+        ))}
+      </dl>
+      {whatsapp && <p class="mt-8">Para remarcar ou desistir, <a class="link with-icon align-bottom font-semibold" href={whatsapp}><Icon name="whatsapp" />chame no WhatsApp</a></p>}
+    </section>
+
+    {b.fotos.length > 0 && (
+      <section class="columns-2 gap-3 px-5 pb-24 md:columns-3 md:px-10" aria-label="Fotos da barbearia">
+        {b.fotos.map((foto) => (
+          <img class="mb-3 w-full" src={`/fotos/${foto.arquivo}`} alt={foto.descricao} loading="lazy" />
+        ))}
+      </section>
+    )}
+  </main>
+
+  <footer id="contato" class="bg-ink px-5 py-14 text-white md:px-10 md:py-20">
+    <div class="grid gap-10 md:grid-cols-[1fr_auto]">
+      <div>
+        <p class="font-display text-4xl leading-none md:text-6xl">{b.nome}</p>
+        <p class="mt-6 flex max-w-[34ch] gap-3 text-xl"><Icon name="map-pin" class="mt-0.5" /><span>{b.endereco && <>{b.endereco}<br /></>}{b.cidade}</span></p>
+        {b.mapa && <a class="link mt-3 inline-block py-2" href={b.mapa}>Ver no mapa</a>}
+      </div>
+      <div class="flex flex-col items-start gap-2 text-xl font-semibold">
+        <a class="link with-icon py-2" href="#agenda"><Icon name="calendar-days" />Escolher horário</a>
+        {whatsapp && <a class="link with-icon py-2" href={whatsapp}><Icon name="whatsapp" />WhatsApp</a>}
+        {instagram && <a class="link with-icon py-2" href={instagram}><Icon name="instagram" />Instagram</a>}
+        {b.linkPainel && <a class="link with-icon py-2" href={b.linkPainel}><Icon name="lock" />Ver o painel do dono</a>}
+      </div>
+    </div>
+  </footer>
+
+  <dialog id="checkout" class="sheet" aria-labelledby="checkout-title">
+    <div class="flex min-h-full flex-col gap-7">
+      <h2 id="checkout-title" class="flex items-center gap-3 text-3xl"></h2>
+
+      <div id="checkout-timer">
+        <p class="flex justify-between"><span class="with-icon"><Icon name="timer" />Tempo para concluir</span><span id="checkout-clock" class="num font-semibold"></span></p>
+        <div class="mt-2 h-5 overflow-hidden rounded-full bg-line">
+          <div id="checkout-bar" class="pole h-full rounded-full text-[0.5rem] transition-[width] duration-250 ease-linear"></div>
+        </div>
+      </div>
+
+      <dl class="grid grid-cols-[1fr_auto] gap-x-4 border-y-[1.5px] border-ink py-4 text-lg font-semibold">
+        <dt id="checkout-service"></dt>
+        <dd id="checkout-price" class="num"></dd>
+        <dt id="checkout-day" class="font-normal"></dt>
+        <dd id="checkout-time" class="num font-normal"></dd>
+      </dl>
+
+      <p id="checkout-demo" class="bg-navy px-4 py-3 font-semibold text-white" data-step="held awaiting_pix">
+        Pagamento de demonstração. Nada será cobrado.
+      </p>
+
+      <form id="checkout-form" data-step="held" class="grid gap-4">
+        <label class="grid gap-2 font-semibold">
+          <span class="with-icon"><Icon name="user-round" />Seu nome ou apelido</span>
+          <input id="nickname" class="field font-normal" name="nickname" required minlength="2" maxlength="40" autocomplete="nickname" />
+        </label>
+        <p class="text-mute">Até {horas} horas antes você remarca ou recebe tudo de volta. A tolerância de atraso é de {tolerancia} minutos.</p>
+        <button class="btn btn-pix text-lg"><Icon name="pix" />Pagar com Pix</button>
+      </form>
+
+      <div data-step="awaiting_pix" class="grid gap-5">
+        <ol class="pix-steps grid gap-4">
+          <li>
+            <p>Copie o código do Pix.</p>
+            <button id="pix-copy" class="btn btn-pix mt-3 w-full text-lg" type="button"></button>
+            <input id="pix-code" class="field mt-2 text-sm" readonly aria-label="Código Pix copia e cola" />
+          </li>
+          <li><p>Abra o aplicativo do seu banco e escolha <strong>Pix copia e cola</strong>.</p></li>
+          <li><p>Cole o código, confira o valor e pague. Depois volte aqui.</p></li>
+        </ol>
+        <p class="with-icon justify-center bg-paper px-4 py-3 font-semibold" role="status">
+          <Icon name="hourglass" class="waiting" />Esperando o seu pagamento
+        </p>
+        <button id="checkout-test" class="btn btn-line" type="button"><Icon name="circle-check" />Simular o pagamento</button>
+        <div class="border-t-[1.5px] border-line pt-5 text-center">
+          <p>Está no computador ou vai pagar com outro celular? Aponte a câmera do banco para cá.</p>
+          <img id="pix-qr" class="mx-auto mt-3 size-56 bg-white" alt="QR Code do Pix" width="224" height="224" />
+        </div>
+      </div>
+
+      <div data-step="confirmed" class="grid gap-4 text-lg">
+        <p>Pix recebido. É só chegar no horário e dizer o seu apelido.</p>
+        {b.endereco && (
+          <p>
+            <strong class="with-icon font-semibold"><Icon name="map-pin" />Onde fica</strong><br />
+            {b.endereco}, {b.cidade}
+            {b.mapa && <a class="link block w-fit py-2" href={b.mapa} target="_blank" rel="noopener">Ver no mapa</a>}
+          </p>
+        )}
+        {whatsapp && <a class="btn btn-whatsapp" href={whatsapp} target="_blank" rel="noopener"><Icon name="whatsapp" />Falar no WhatsApp</a>}
+      </div>
+      <p id="checkout-message" data-step="expired canceled refunded refund_pending" class="text-lg"></p>
+      <p id="checkout-error" class="font-semibold text-red" role="alert" hidden></p>
+
+      <button id="checkout-close" class="link with-icon mt-auto self-start py-3 font-semibold" type="button"></button>
+    </div>
+  </dialog>
+</Base>
+
+<script>
+  import { startPole } from "../scripts/pole";
+  import "../scripts/agenda";
+  startPole(document.getElementById("pole") as HTMLCanvasElement);
+</script>

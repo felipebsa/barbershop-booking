@@ -1,0 +1,32 @@
+---
+import "@fontsource/special-gothic-expanded-one/latin-400.css";
+import "@fontsource-variable/special-gothic";
+import IconSprite from "../components/IconSprite.astro";
+import "../styles/base.css";
+
+interface Props {
+  title: string;
+  description?: string;
+  noindex?: boolean;
+}
+const { title, description, noindex } = Astro.props;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {description && <meta property="og:title" content={title} />}
+    {description && <meta property="og:description" content={description} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#0c0e12" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <IconSprite />
+    <slot />
+  </body>
+</html>

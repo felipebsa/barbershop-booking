@@ -1,0 +1,9 @@
+---
+interface Props {
+  name: string;
+  class?: string;
+}
+const { name, class: extra } = Astro.props;
+---
+
+<svg class:list={["icon", extra]} aria-hidden="true"><use href={`#i-${name}`}></use></svg>
