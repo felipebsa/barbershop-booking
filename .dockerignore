@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.astro
+**/.env
+**/__pycache__
+**/.pytest_cache
+**/.venv
+backend/static
+backend/tests
+.git
