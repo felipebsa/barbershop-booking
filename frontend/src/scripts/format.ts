@@ -31,6 +31,14 @@ export function weekLabel(monday: string) {
     : `${dayNumber(monday)} de ${month(monday)} a ${dayNumber(sunday)} de ${month(sunday)}`;
 }
 
+/** 5511912345678 vira (11) 91234-5678. */
+export const phoneLabel = (phone: string) => phone.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "($1) $2-$3");
+/** Arruma o que a pessoa digitou. Se não parecer um telefone, deixa como está para ela corrigir. */
+export const tidyPhone = (text: string) => {
+  const digits = text.replace(/\D/g, "").replace(/^0+/, "").replace(/^55(?=\d{10,11}$)/, "");
+  return /^\d{10,11}$/.test(digits) ? phoneLabel(`55${digits}`) : text;
+};
+
 export const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 export const minutes = (total: number) => {

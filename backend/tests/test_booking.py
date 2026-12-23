@@ -8,6 +8,8 @@ import pix
 from models.reservation import Reservation, Status
 from models.slot import Slot
 
+PHONE = "(11) 91234-5678"
+
 
 def hold(client, start, service_id=1):
     return client.post("/api/reservations", json={"service_id": service_id, "start": start})
@@ -15,7 +17,7 @@ def hold(client, start, service_id=1):
 
 def hold_and_pix(client, start, service_id=1, nickname="Zé"):
     code = hold(client, start, service_id).json()["code"]
-    response = client.post(f"/api/reservations/{code}/pix", json={"nickname": nickname})
+    response = client.post(f"/api/reservations/{code}/pix", json={"nickname": nickname, "phone": PHONE})
     assert response.status_code == 200, response.text
     return code
 
@@ -73,7 +75,7 @@ def test_long_service_needs_consecutive_slots(client, agenda):
 def test_abandoned_hold_is_released(client, db, agenda):
     code = hold(client, agenda[0]).json()["code"]
     expire(db, code)
-    late = client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé"})
+    late = client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé", "phone": PHONE})
     assert late.status_code == 410
     assert hold(client, agenda[0]).status_code == 201
 
@@ -159,7 +161,7 @@ def test_double_tap_creates_one_charge(client, agenda):
     with ThreadPoolExecutor(4) as pool:
         replies = list(
             pool.map(
-                lambda _: client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé"}).json(),
+                lambda _: client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé", "phone": PHONE}).json(),
                 range(4),
             )
         )

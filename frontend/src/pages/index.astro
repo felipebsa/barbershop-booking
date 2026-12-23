@@ -171,6 +171,11 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
           <span class="with-icon"><Icon name="user-round" />Seu nome ou apelido</span>
           <input id="nickname" class="field font-normal" name="nickname" required minlength="2" maxlength="40" autocomplete="nickname" />
         </label>
+        <label class="grid gap-2 font-semibold">
+          <span class="with-icon"><Icon name="whatsapp" />Seu WhatsApp, com DDD</span>
+          <input id="phone" class="field font-normal" name="phone" type="tel" inputmode="tel" required maxlength="30" placeholder="(11) 91234-5678" autocomplete="tel-national" />
+          <span class="font-normal text-mute">Só o barbeiro vê, para falar do seu horário.</span>
+        </label>
         <p class="text-mute"><span data-when="pix">Até {horas} horas antes você remarca ou recebe tudo de volta.</span>{" "}
           <span data-when="none">Você paga na barbearia. Se precisar mudar, avise até {horas} horas antes.</span>{" "}
           A tolerância de atraso é de {tolerancia} minutos.</p>

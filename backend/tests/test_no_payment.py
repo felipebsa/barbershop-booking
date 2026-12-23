@@ -10,7 +10,7 @@ import pix
 from config import settings
 from models.reservation import Reservation
 
-from tests.test_booking import expire, free, hold, hold_and_pix, status
+from tests.test_booking import PHONE, expire, free, hold, hold_and_pix, status
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def no_payment(monkeypatch):
 
 
 def confirm(client, code, nickname="Zé"):
-    return client.post(f"/api/reservations/{code}/confirm", json={"nickname": nickname})
+    return client.post(f"/api/reservations/{code}/confirm", json={"nickname": nickname, "phone": PHONE})
 
 
 def test_booking_is_confirmed_without_pix(client, owner, no_payment, agenda):
@@ -64,7 +64,7 @@ def test_free_confirmation_is_refused_when_pix_is_on(client, agenda):
 
 def test_pix_is_refused_when_payment_is_off(client, no_payment, agenda):
     code = hold(client, agenda[0]).json()["code"]
-    reply = client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé"})
+    reply = client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé", "phone": PHONE})
     assert reply.status_code == 409
 
 

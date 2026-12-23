@@ -1,6 +1,6 @@
 import { api, ApiError, type Payment, type Reservation } from "./api";
 import { icon, setLabel } from "./icons";
-import { clock, dayOf, longDay, money, timeOf } from "./format";
+import { clock, dayOf, longDay, money, tidyPhone, timeOf } from "./format";
 
 interface Options {
   hold_minutes: number;
@@ -163,12 +163,17 @@ async function submit(button: HTMLButtonElement, action: () => Promise<Reservati
   button.disabled = false;
 }
 
+$("phone").addEventListener("change", (event) => {
+  const input = event.currentTarget as HTMLInputElement;
+  input.value = tidyPhone(input.value);
+});
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const nickname = $<HTMLInputElement>("nickname").value;
+  const phone = $<HTMLInputElement>("phone").value;
   const step = options.payment === "none" ? "confirm" : "pix";
   submit($("checkout-submit") as HTMLButtonElement, () =>
-    api(`/reservations/${reservation.code}/${step}`, "POST", { nickname }),
+    api(`/reservations/${reservation.code}/${step}`, "POST", { nickname, phone }),
   );
 });
 

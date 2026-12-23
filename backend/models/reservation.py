@@ -26,6 +26,8 @@ class Reservation(Base):
     status: Mapped[str] = mapped_column(String(20), index=True)
     nickname: Mapped[str | None] = mapped_column(String(40))
 
+    phone: Mapped[str | None] = mapped_column(String(13))  # 55, DDD e número
+
     # Cópia do serviço: mudar o preço depois não altera reserva antiga.
     service_name: Mapped[str] = mapped_column(String(60))
     price_cents: Mapped[int]
@@ -42,4 +44,5 @@ class Reservation(Base):
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

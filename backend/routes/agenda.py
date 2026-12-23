@@ -48,6 +48,7 @@ def week(start: date | None = None, db: Session = Depends(get_db)):
                     "code": r.code,
                     "status": r.status,
                     "nickname": r.nickname,
+                    "phone": r.phone,
                     "service_name": r.service_name,
                     "price_cents": r.price_cents,
                     "start": local(r.start_at),
@@ -102,7 +103,7 @@ def close_slot(db: Session, data: SchemaSlot) -> None:
 
 @router.post("/reservations")
 def book(data: SchemaOwnerBooking, db: Session = Depends(get_db)):
-    failed = booking.book_by_owner(db, data.service_id, data.start, data.nickname, data.weeks)
+    failed = booking.book_by_owner(db, data.service_id, data.start, data.nickname, data.weeks, data.phone)
     return {"failed": failed}
 
 

@@ -1,12 +1,14 @@
+import { loadAlerts, turnOff } from "./alerts";
 import { loadHours, reloadDaysOff } from "./hours";
 import { api, ApiError, clearToken, saveToken, type Service } from "./api";
 import { icon, setLabel } from "./icons";
-import { addDays, dayNumber, dayOf, longDay, money, timeOf, weekdayShort, weekDays, weekLabel } from "./format";
+import { addDays, dayNumber, dayOf, longDay, money, phoneLabel, tidyPhone, timeOf, weekdayShort, weekDays, weekLabel } from "./format";
 
 interface Booking {
   code: string;
   status: string;
   nickname: string | null;
+  phone: string | null;
   service_name: string;
   price_cents: number;
   start: string;
@@ -33,8 +35,9 @@ interface DayOff {
   start_date: string;
   end_date: string;
 }
-interface Outside {
+export interface Outside {
   nickname: string;
+  phone: string | null;
   start: string;
 }
 
@@ -61,13 +64,34 @@ export function say(message: string, failed = false) {
   noticeTimer = window.setTimeout(() => (notice.hidden = true), 6000);
 }
 
+const whatsappTo = (phone: string, nickname: string, start: string) =>
+  `https://wa.me/${phone}?text=${encodeURIComponent(`Oi, ${nickname}! É sobre o seu horário de ${longDay(dayOf(start))}, às ${timeOf(start)}.`)}`;
+
 /** Reservas que ficaram fora dos horários novos. Fica na tela até o dono dizer que avisou. */
 export function warnOutside(outside: Outside[]) {
   if (!outside.length) return;
-  const names = outside.map((o) => `${o.nickname} (${dayNumber(dayOf(o.start))}/${o.start.slice(5, 7)} às ${timeOf(o.start)})`);
   $("warn-text").textContent =
-    `${outside.length === 1 ? "Uma reserva continua marcada" : `${outside.length} reservas continuam marcadas`} fora dos novos horários: ` +
-    `${names.join(", ")}. Combine com o cliente e, na Agenda, mude ou cancele.`;
+    `${outside.length === 1 ? "Uma reserva continua marcada" : `${outside.length} reservas continuam marcadas`} fora dos novos horários. ` +
+    "Combine com o cliente e, na Agenda, mude ou cancele.";
+  $("warn-list").replaceChildren(
+    ...outside.map((o) => {
+      const item = document.createElement("li");
+      item.className = "flex flex-wrap items-center gap-x-4";
+      const name = document.createElement("strong");
+      name.textContent = `${o.nickname}, ${longDay(dayOf(o.start))} às ${timeOf(o.start)}`;
+      item.append(name);
+      if (o.phone) {
+        const link = document.createElement("a");
+        link.className = "link with-icon py-2";
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.href = whatsappTo(o.phone, o.nickname, o.start);
+        setLabel(link, "whatsapp", "Chamar");
+        item.append(link);
+      }
+      return item;
+    }),
+  );
   $("warn").hidden = false;
 }
 $("warn-close").addEventListener("click", () => ($("warn").hidden = true));
@@ -295,6 +319,7 @@ function openSlot(slot: Slot) {
   ];
   if (booking) {
     rows.push([booking.service_name, money(booking.price_cents)]);
+    if (booking.phone) rows.push(["WhatsApp", phoneLabel(booking.phone)]);
     rows.push(["Pagamento", booking.paid ? "Pago no Pix" : "Cobrar no local"]);
   }
   $("slot-details").replaceChildren(
@@ -313,6 +338,9 @@ function openSlot(slot: Slot) {
   $("book-submit").textContent = past ? "Anotar" : "Marcar horário";
   $("slot-close").hidden = !!booking || past;
   $("slot-move").hidden = !booking || past;
+  const chat = $<HTMLAnchorElement>("slot-whatsapp");
+  chat.hidden = !booking?.phone;
+  if (booking?.phone) chat.href = whatsappTo(booking.phone, booking.nickname!, booking.start);
   const missed = $("slot-missed");
   missed.hidden = !booking || !past;
   setLabel(missed, booking?.status === "no_show" ? "check" : "user-round-x", booking?.status === "no_show" ? "Veio, sim" : "Não veio");
@@ -337,6 +365,7 @@ function setMoving(booking: Booking | null) {
   render();
 }
 
+bookForm.phone.addEventListener("change", () => (bookForm.phone.value = tidyPhone(bookForm.phone.value)));
 bookForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const data = new FormData(bookForm);
@@ -348,6 +377,7 @@ bookForm.addEventListener("submit", (event) => {
       weeks: Number(data.get("weeks")),
       start: selected.start,
       nickname,
+      phone: data.get("phone") || null,
     });
     const missed = failed.map((start) => `${dayNumber(dayOf(start))}/${start.slice(5, 7)}`);
     say(
@@ -495,6 +525,7 @@ async function start() {
     services = await api<Service[]>("/admin/services");
     renderServices();
     await loadHours();
+    await loadAlerts();
     show(true);
     if (!services.length) say("Cadastre os serviços para o site começar a receber reservas.");
   } catch (error) {
@@ -525,7 +556,8 @@ $<HTMLFormElement>("login-form").addEventListener("submit", async (event) => {
     $("login-error").hidden = false;
   }
 });
-$("logout").addEventListener("click", () => {
+$("logout").addEventListener("click", async () => {
+  await turnOff().catch(() => {});
   clearToken();
   show(false);
 });

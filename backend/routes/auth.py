@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from config import settings
 from database import get_db
+from models.device import Device
 from models.user import User
 from schemas.user import SchemaToken, SchemaUserResponse
 
@@ -70,6 +71,7 @@ def ensure_owner(db: Session) -> None:
     elif not pwd_context.verify(settings.admin_password, user.pass_hash):
         user.pass_hash = pwd_context.hash(settings.admin_password)
         user.token_version += 1
+        db.execute(delete(Device))  # quem perdeu o acesso também para de receber avisos
     db.commit()
 
 

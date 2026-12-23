@@ -15,7 +15,7 @@ from models.service import Service
 from models.slot import Kind, Slot
 from routes.auth import client_ip
 from schedule import get_schedule, local, monday, visible_until, week_bounds
-from schemas.reservation import SchemaHold, SchemaNickname, SchemaReservationResponse
+from schemas.reservation import SchemaCustomer, SchemaHold, SchemaReservationResponse
 from schemas.service import SchemaServiceResponse
 
 router = APIRouter(prefix="/api")
@@ -100,13 +100,13 @@ def create(data: SchemaHold, request: Request, db: Session = Depends(get_db)) ->
 
 
 @router.post("/reservations/{code}/pix")
-def pay(code: str, data: SchemaNickname, db: Session = Depends(get_db)) -> SchemaReservationResponse:
-    return present(booking.start_pix(db, code, data.nickname))
+def pay(code: str, data: SchemaCustomer, db: Session = Depends(get_db)) -> SchemaReservationResponse:
+    return present(booking.start_pix(db, code, data.nickname, data.phone))
 
 
 @router.post("/reservations/{code}/confirm")
-def confirm(code: str, data: SchemaNickname, db: Session = Depends(get_db)) -> SchemaReservationResponse:
-    return present(booking.confirm_without_payment(db, code, data.nickname))
+def confirm(code: str, data: SchemaCustomer, db: Session = Depends(get_db)) -> SchemaReservationResponse:
+    return present(booking.confirm_without_payment(db, code, data.nickname, data.phone))
 
 
 @router.get("/reservations/{code}")
