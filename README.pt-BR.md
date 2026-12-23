@@ -74,7 +74,7 @@ Os ajustes viram horários para as próximas 13 semanas, e o servidor confere is
 
 ## Avisos de reserva nova
 
-No painel, **Avisar neste aparelho** liga as notificações (Web Push, sem custo e sem aplicativo). Cada reserva feita pelo site avisa uma vez, com o painel aberto ou fechado. O site precisa estar em HTTPS, e no iPhone o painel precisa ser adicionado à Tela de Início antes. Sair do painel ou trocar a senha desliga os avisos. A chave dos avisos sai da `SECRET_KEY`: se ela mudar, ligue os avisos de novo.
+No painel, **Avisar neste aparelho** liga as notificações (Web Push, sem custo e sem aplicativo). Cada reserva feita ou desmarcada pelo cliente no site avisa uma vez, com o painel aberto ou fechado. O site precisa estar em HTTPS, e no iPhone o painel precisa ser adicionado à Tela de Início antes. Sair do painel ou trocar a senha desliga os avisos. A chave dos avisos sai da `SECRET_KEY`: se ela mudar, ligue os avisos de novo.
 
 ## Modos de pagamento
 
@@ -82,7 +82,7 @@ No painel, **Avisar neste aparelho** liga as notificações (Web Push, sem custo
 
 | Valor | Como funciona |
 |---|---|
-| `none` | A reserva vale assim que o cliente põe o apelido e o WhatsApp. Ele paga na barbearia. Cada conexão pode ter até 3 horários futuros marcados |
+| `none` | A reserva vale assim que o cliente põe o apelido e o WhatsApp. Ele paga na barbearia. Cada WhatsApp pode ter até 3 horários futuros marcados, e cada conexão, até 10 |
 | `simulated` | Pix de mentira, para testar |
 | `mercadopago` | Pix de verdade, com confirmação automática |
 

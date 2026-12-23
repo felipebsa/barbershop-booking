@@ -61,4 +61,5 @@ export interface Reservation {
   seconds_left: number | null;
   pix_code: string | null;
   pix_qr: string | null;
+  can_cancel: boolean;
 }

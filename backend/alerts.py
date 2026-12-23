@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from py_vapid import Vapid
 from pywebpush import WebPushException, webpush
 from requests import RequestException
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 
 from config import settings
 from database import SessionLocal
@@ -64,18 +64,21 @@ def send(device: Device, title: str, body: str) -> bool:
 def describe(reservation: Reservation) -> tuple[str, str]:
     start = local(reservation.start_at)
     when = f"{WEEKDAYS[start.weekday()]}, {start:%d/%m} às {start:%H:%M}"
+    if reservation.client_canceled_at:
+        refund = " O Pix volta para o cliente." if reservation.paid_at else ""
+        return f"{reservation.nickname} desmarcou {when}", f"O horário está livre de novo.{refund}"
     paid = " Pago no Pix." if reservation.paid_at else ""
     return f"{reservation.nickname} marcou {when}", f"{reservation.service_name}.{paid}"
 
 
 def send_pending() -> None:
-    """Avisa cada reserva feita pelo site uma vez. As que o próprio dono marca não avisam."""
+    """Avisa uma vez cada reserva feita ou desmarcada pelo site. As que o próprio dono marca não avisam."""
     with SessionLocal() as db:
         # Marca antes de enviar, para não segurar a reserva enquanto a internet responde.
         pending = db.scalars(
             update(Reservation)
             .where(
-                Reservation.status == Status.CONFIRMED,
+                or_(Reservation.status == Status.CONFIRMED, Reservation.client_canceled_at.is_not(None)),
                 Reservation.notified_at.is_(None),
                 Reservation.client_hash.is_not(None),
             )
@@ -92,7 +95,8 @@ def send_pending() -> None:
                     delivered.append(send(device, *describe(reservation)))
                 except LookupError:
                     db.delete(device)
-            if delivered and not any(delivered) and reservation.created_at > now() - GIVE_UP:
+            since = reservation.client_canceled_at or reservation.created_at
+            if delivered and not any(delivered) and since > now() - GIVE_UP:
                 reservation.notified_at = None
             db.commit()
 

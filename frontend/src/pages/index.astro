@@ -60,9 +60,10 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 
   <main>
     <section id="agenda" class="px-5 pt-20 pb-24 md:px-10 md:pt-28">
-      <p id="booked" class="appear mb-12 bg-navy px-5 py-4 text-lg font-semibold text-white" role="status" hidden>
-        <span id="booked-text"></span>
-      </p>
+      <div id="booked" class="appear mb-12 grid justify-items-start gap-4 bg-navy px-5 py-5 text-lg font-semibold text-white" hidden>
+        <p id="booked-text" role="status"></p>
+        <button id="booked-cancel" class="btn min-h-12 bg-white text-ink" type="button"></button>
+      </div>
 
       <div class="grid gap-x-16 gap-y-8 md:grid-cols-[1fr_1.6fr]">
         <div>
@@ -116,7 +117,7 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
           </div>
         ))}
       </dl>
-      {whatsapp && <p class="mt-8">Para remarcar ou desistir, <a class="link with-icon align-bottom font-semibold" href={whatsapp}><Icon name="whatsapp" />chame no WhatsApp</a></p>}
+      {whatsapp && <p class="mt-8">Marcou por este aparelho? O botão Desmarcar fica no começo da agenda. Para remarcar, <a class="link with-icon align-bottom font-semibold" href={whatsapp}><Icon name="whatsapp" />chame no WhatsApp</a></p>}
     </section>
 
     {b.fotos.length > 0 && (
@@ -209,7 +210,8 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
         <p>
           <span data-when="pix">Pix recebido.</span>{" "}
           É só chegar no horário e dizer o seu apelido.{" "}
-          <span data-when="none">O pagamento é na barbearia.</span>
+          <span data-when="none">O pagamento é na barbearia.</span>{" "}
+          Se não puder vir, volte a este site e toque em Desmarcar.
         </p>
         {b.endereco && (
           <p>

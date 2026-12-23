@@ -125,6 +125,7 @@ export async function resumeReservation(settings: Options, changed: () => void) 
     options = settings;
     if (saved.status === "confirmed") {
       reservation = saved;
+      onChange = changed;
       showBooked();
     } else {
       openReservation(saved, settings, changed);
@@ -140,7 +141,34 @@ function showBooked() {
   $("booked").hidden = past;
   $("booked-text").textContent =
     `${reservation.nickname}, seu horário é ${longDay(dayOf(reservation.start))}, às ${timeOf(reservation.start)}.`;
+  const cancel = $("booked-cancel");
+  cancel.hidden = !reservation.can_cancel;
+  cancel.dataset.sure = "";
+  setLabel(cancel, "calendar-x", "Desmarcar");
 }
+
+$("booked-cancel").addEventListener("click", async (event) => {
+  const button = event.currentTarget as HTMLButtonElement;
+  if (!button.dataset.sure) {
+    button.dataset.sure = "1";
+    setLabel(button, "calendar-x", "Toque de novo para desmarcar");
+    return;
+  }
+  button.disabled = true;
+  try {
+    reservation = await api<Reservation>(`/reservations/${reservation.code}/cancel`, "POST");
+    localStorage.removeItem(STORAGE);
+    button.hidden = true;
+    $("booked-text").textContent =
+      reservation.status === "canceled" ? "Horário desmarcado. Se quiser, escolha outro abaixo." : "Horário desmarcado. O Pix está voltando para a sua conta.";
+    onChange();
+  } catch (problem) {
+    const { message, status } = problem as ApiError;
+    $("booked-text").textContent = message;
+    button.hidden = status !== 0; // sem internet, dá para tentar de novo
+  }
+  button.disabled = false;
+});
 
 async function submit(button: HTMLButtonElement, action: () => Promise<Reservation>) {
   error.hidden = true;
