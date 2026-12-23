@@ -4,7 +4,7 @@ import { loadHours } from "./hours";
 import "./install";
 import { loadReminders } from "./reminders";
 import { loadDone, loadServices, services } from "./services";
-import { $, fail, openTab, say, show } from "./ui";
+import { $, fail, hideNotice, openTab, say, show } from "./ui";
 import { load, week } from "./week";
 
 const loginError = $("login-error");
@@ -55,6 +55,7 @@ $("logout").addEventListener("click", async () => {
 
 for (const tab of document.querySelectorAll<HTMLElement>("[data-tab]")) {
   tab.addEventListener("click", () => {
+    hideNotice(); // não pode cobrir o botão de salvar
     openTab(tab.dataset.tab!);
     if (tab.dataset.tab === "services") loadDone().catch(fail);
   });

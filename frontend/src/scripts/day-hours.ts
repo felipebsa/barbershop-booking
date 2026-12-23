@@ -27,8 +27,8 @@ export function hoursFields(container: HTMLElement, name = "") {
   );
   const pause = el("input");
   pause.type = "checkbox";
-  const lunch = el("div", "times", lunchStart, el("span", "", "às"), lunchEnd);
-  container.classList.add("hours");
+  const lunch = el("div", "times appear", lunchStart, el("span", "", "às"), lunchEnd);
+  container.classList.add("hours", "appear");
   container.replaceChildren(
     el("div", "times", opens, el("span", "", "às"), closes),
     el("label", "check", pause, "Paro no meio, para o almoço ou outra coisa"),

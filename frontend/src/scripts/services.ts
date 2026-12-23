@@ -1,7 +1,7 @@
 // Serviços e preços, e a contagem do que já foi feito.
 import { api, type Service } from "./api";
 import { icon } from "./icons";
-import { $, el, fail, say } from "./ui";
+import { $, el, saveWith } from "./ui";
 
 interface Done {
   today: number;
@@ -60,13 +60,11 @@ function serviceForm(service?: Service) {
       slots: Number(field("slots").value),
       active: field("active").checked,
     };
-    try {
+    const saved = await saveWith(form.querySelector("button")!, "Salvar", async () => {
       await api(service ? `/admin/services/${service.id}` : "/admin/services", service ? "PUT" : "POST", body);
-      await loadServices();
-      say(`${body.name} salvo.`);
-    } catch (error) {
-      fail(error);
-    }
+      services = await api<Service[]>("/admin/services");
+    });
+    if (saved && !service) await loadServices();
   });
   return form;
 }

@@ -41,7 +41,7 @@ function render() {
     : MESSAGES[status]![0];
   const symbol = { awaiting_pix: "pix", confirmed: "circle-check" }[status as string];
   $("checkout-title").replaceChildren(...(symbol ? [icon(symbol)] : []), title);
-  $("checkout-title").firstElementChild?.classList.add("text-[#0b7d73]");
+  $("checkout-title").firstElementChild?.classList.add("text-[#0b7d73]", "pop");
   $("checkout-service").textContent = reservation.service_name;
   $("checkout-price").textContent = money(reservation.price_cents);
   $("checkout-day").textContent = longDay(dayOf(reservation.start));

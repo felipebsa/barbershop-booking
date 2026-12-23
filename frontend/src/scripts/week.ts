@@ -4,6 +4,7 @@ import { openDay } from "./day";
 import { hoursLabel, type Hours } from "./day-hours";
 import { addDays, capital, dayNumber, dayOf, dayTitle, longDay, money, timeOf, weekdayShort, weekDays, weekLabel } from "./format";
 import { icon } from "./icons";
+import { highlight, slideIn } from "./motion";
 import { loadReminders } from "./reminders";
 import { openSlot } from "./slot";
 import { $, button, el, fail, openTab, say } from "./ui";
@@ -55,13 +56,14 @@ let activeDay = "";
 let moving: Moving | null = null;
 let request = 0;
 let earlierOpen = false;
+let shown = new Map<string, string>(); // o que cada horário mostrava, para destacar o que mudou
 
-export async function load(start?: string) {
+export async function load(start?: string, direction = 0) {
   const current = ++request;
   const data = await api<Week>(`/admin/week${start ? `?start=${start}` : ""}`);
   if (current !== request) return;
   week = data;
-  render();
+  render(direction);
 }
 export const reload = () => Promise.all([load(week?.week), loadReminders()]).catch(fail);
 
@@ -128,6 +130,7 @@ $("hint-cancel").addEventListener("click", () => startMoving(null));
 function cell(slot: Slot, kind: string, title: string, options: { detail?: string; tag?: string; symbol?: string; action?: () => void }) {
   const element = el("button", `cell ${kind}`, timeOf(slot.start));
   element.type = "button";
+  element.dataset.start = slot.start;
   element.disabled = !options.action;
   const text = el("span", "", el("b", "", title));
   if (options.detail) text.append(el("small", "", options.detail));
@@ -190,9 +193,10 @@ function dayTab(day: Day, today: string) {
   tab.setAttribute("aria-pressed", String(day.day === activeDay));
   tab.setAttribute("aria-label", `${longDay(day.day)}, ${closed ? "fechado, " : ""}${count === 1 ? "1 marcado" : `${count} marcados`}`);
   tab.addEventListener("click", () => {
+    const direction = day.day.localeCompare(activeDay);
     activeDay = day.day;
     earlierOpen = false;
-    render();
+    render(direction);
   });
   return tab;
 }
@@ -238,7 +242,22 @@ function dayColumn(day: Day, today: string) {
   return column;
 }
 
-function render() {
+/** Contorna o que mudou desde a última vez, inclusive reserva nova que chegou sozinha. */
+function showChanges() {
+  const before = shown;
+  shown = new Map(
+    week.slots.map((s) => [s.start, [s.closed, s.reservation?.code, s.reservation?.status, s.reservation?.service_name].join()]),
+  );
+  if (!week.slots.some((s) => before.has(s.start))) return; // outra semana
+  const changed = [...shown].filter(([start, state]) => before.get(start) !== state).map(([start]) => start);
+  if (changed.length > 4) return; // o dia inteiro mudou: destacar tudo não ajuda
+  for (const start of changed) {
+    const element = document.querySelector(`[data-start="${start}"]`);
+    if (element) highlight(element);
+  }
+}
+
+function render(direction = 0) {
   const today = dayOf(week.now);
   const days = weekDays(week.week);
   if (!days.includes(activeDay)) activeDay = days.includes(today) ? today : days[0];
@@ -256,8 +275,10 @@ function render() {
 
   $("tabs").replaceChildren(...week.days.map((day) => dayTab(day, today)));
   $("grid").replaceChildren(...week.days.map((day) => dayColumn(day, today)));
+  if (direction) slideIn($("grid"), direction);
+  showChanges();
 }
 
-$("previous").addEventListener("click", () => load(addDays(week.week, -7)).catch(fail));
-$("next").addEventListener("click", () => load(addDays(week.week, 7)).catch(fail));
-$("to-today").addEventListener("click", () => load().catch(fail));
+$("previous").addEventListener("click", () => load(addDays(week.week, -7), -1).catch(fail));
+$("next").addEventListener("click", () => load(addDays(week.week, 7), 1).catch(fail));
+$("to-today").addEventListener("click", () => load(undefined, week.week > dayOf(week.now) ? -1 : 1).catch(fail));
