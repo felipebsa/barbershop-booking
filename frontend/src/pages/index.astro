@@ -232,9 +232,8 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 </Base>
 
 <script>
+  import "../scripts/theme-button";
   import { startPole } from "../scripts/pole";
   import "../scripts/agenda";
-  import { themeButton } from "../scripts/theme";
   startPole(document.getElementById("pole") as HTMLCanvasElement);
-  themeButton(document.getElementById("theme")!);
 </script>
