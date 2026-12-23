@@ -50,6 +50,12 @@ The settings become slots for the next 13 weeks, and the server checks this ever
 | `booking.py` | Booking rules |
 | `schedule.py` | Settings turned into slots |
 | `pix.py` | Simulated Pix and Mercado Pago |
+| `alerts.py` | New booking alerts |
+| `backup.py` | Database copy and restore |
+
+## New booking alerts
+
+**Avisar neste aparelho** (alert me on this device) in the dashboard turns on notifications (Web Push, free, no app). Each booking made on the site is announced once, with the dashboard open or closed. It needs HTTPS, and on iPhone the dashboard must be added to the Home Screen first. Logging out or changing the password turns alerts off. The alert key comes from `SECRET_KEY`: if it changes, turn alerts on again.
 
 ## Payment modes
 
@@ -57,7 +63,7 @@ The settings become slots for the next 13 weeks, and the server checks this ever
 
 | Value | How it works |
 |---|---|
-| `none` | The booking is confirmed right after the nickname. The customer pays at the shop. Each connection can have up to 3 upcoming bookings |
+| `none` | The booking is confirmed right after the nickname and WhatsApp number. The customer pays at the shop. Each connection can have up to 3 upcoming bookings |
 | `simulated` | Fake Pix, for testing |
 | `mercadopago` | Real Pix, confirmed automatically |
 
@@ -69,7 +75,7 @@ The owner account is created from `ADMIN_USERNAME` and `ADMIN_PASSWORD` when the
 
 | Moment | What happens |
 |---|---|
-| Tapped a slot | Held for 2 minutes while the customer types a nickname |
+| Tapped a slot | Held for 2 minutes while the customer types a nickname and WhatsApp number |
 | Pix generated | 5 more minutes to pay |
 | Paid | The system checks with Mercado Pago and confirms |
 | Not paid | The charge is cancelled and the slot is free again |
@@ -88,6 +94,18 @@ The hold is done in PostgreSQL (`SELECT ... FOR UPDATE`), so two clicks at the s
 3. Generate the domain under Settings, Networking. Keep a single replica.
 
 **With `simulated`, anyone can confirm a booking without paying.** Don't share the link before switching.
+
+## Backup
+
+1. On Railway, open the PostgreSQL service, **Backups** tab, and turn on the daily and weekly schedules. Those copies live inside Railway and are lost if the volume is deleted.
+2. Now and then keep a copy elsewhere. On your computer, inside `backend`, with Railway's `DATABASE_PUBLIC_URL` in the `DATABASE_URL` variable:
+
+```bash
+python backup.py save                      # creates agenda-YYYY-MM-DD-HHMMSS.zip
+python backup.py restore agenda-....zip    # only into a new database, never over one in use
+```
+
+The file has customer names and phone numbers. Keep it safe and never in Git.
 
 ## Turning on real Pix
 

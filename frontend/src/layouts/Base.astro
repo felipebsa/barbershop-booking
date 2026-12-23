@@ -24,6 +24,7 @@ const { title, description, noindex } = Astro.props;
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="theme-color" content="#0c0e12" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <slot name="head" />
   </head>
   <body>
     <IconSprite />

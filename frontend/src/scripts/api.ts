@@ -31,7 +31,12 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = typeof data?.detail === "string" ? data.detail : "Algo deu errado. Tente de novo.";
+    // Erro de campo vem em lista. Só os escritos por nós ("Value error, ...") são para a pessoa ler.
+    const own = Array.isArray(data?.detail) && data.detail.find((e: { type: string }) => e.type === "value_error");
+    const detail =
+      typeof data?.detail === "string" ? data.detail
+      : own ? own.msg.replace("Value error, ", "")
+      : "Algo deu errado. Tente de novo.";
     throw new ApiError(detail, response.status);
   }
   return data;

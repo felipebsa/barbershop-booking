@@ -40,7 +40,7 @@ def schema():
 @pytest.fixture(autouse=True)
 def clean(schema, monkeypatch):
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE slots, reservations, services, users, days_off RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE slots, reservations, services, users, days_off, devices RESTART IDENTITY CASCADE"))
     auth.failures.clear()
     with SessionLocal() as session:
         ensure_owner(session)

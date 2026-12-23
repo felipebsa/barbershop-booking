@@ -23,7 +23,7 @@ WEEKDAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Doming
 def new_outside(db: Session, before: set[str]) -> list[SchemaOutside]:
     """Só o que esta mudança deixou de fora, para o dono saber quem avisar."""
     return [
-        SchemaOutside(nickname=r.nickname, start=local(r.start_at))
+        SchemaOutside(nickname=r.nickname, phone=r.phone, start=local(r.start_at))
         for r in bookings_outside(db)
         if r.code not in before
     ]

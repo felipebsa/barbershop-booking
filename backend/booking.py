@@ -100,7 +100,7 @@ def hold(db: Session, service_id: int, start: datetime, client_hash: str) -> Res
 
 
 def book_by_owner(
-    db: Session, service_id: int, start: datetime, nickname: str, weeks: int
+    db: Session, service_id: int, start: datetime, nickname: str, weeks: int, phone: str | None = None
 ) -> list[datetime]:
     """Marca sem Pix quem combinou no WhatsApp. Com `weeks` > 1, repete no mesmo dia e hora.
 
@@ -121,6 +121,7 @@ def book_by_owner(
                 slots,
                 status=Status.CONFIRMED,
                 nickname=nickname,
+                phone=phone,
                 service_name=service.name,
                 price_cents=service.price_cents,
             )
@@ -185,10 +186,13 @@ def get_locked(db: Session, code: str) -> Reservation:
     return reservation
 
 
-def _check_unpaid_limit(db: Session, client_hash: str) -> None:
+def _check_unpaid_limit(db: Session, client_hash: str, phone: str | None = None) -> None:
+    same_person = Reservation.client_hash == client_hash
+    if phone:
+        same_person = or_(same_person, Reservation.phone == phone)
     upcoming = db.scalar(
         select(func.count()).where(
-            Reservation.client_hash == client_hash,
+            same_person,
             Reservation.status == Status.CONFIRMED,
             Reservation.paid_at.is_(None),
             Reservation.start_at > now(),
@@ -196,12 +200,12 @@ def _check_unpaid_limit(db: Session, client_hash: str) -> None:
     )
     if upcoming >= MAX_UNPAID_PER_CLIENT:
         raise BookingError(
-            f"Já há {upcoming} horários marcados nesta conexão. Fale com a barbearia para marcar mais.",
+            f"Já há {upcoming} horários marcados por você ou nesta conexão. Fale com a barbearia para marcar mais.",
             429,
         )
 
 
-def confirm_without_payment(db: Session, code: str, nickname: str) -> Reservation:
+def confirm_without_payment(db: Session, code: str, nickname: str, phone: str) -> Reservation:
     """Modo sem Pix: a reserva vale na hora e o cliente paga na barbearia."""
     if settings.payment_provider != "none":
         raise BookingError("Este horário só é confirmado com o pagamento.")
@@ -210,15 +214,16 @@ def confirm_without_payment(db: Session, code: str, nickname: str) -> Reservatio
         return reservation  # toque duplo no botão
     if reservation.status != Status.HELD or reservation.expires_at <= now():
         raise BookingError("O tempo para concluir acabou e o horário foi liberado.", 410)
-    _check_unpaid_limit(db, reservation.client_hash)
+    _check_unpaid_limit(db, reservation.client_hash, phone)
     reservation.nickname = nickname
+    reservation.phone = phone
     reservation.status = Status.CONFIRMED
     reservation.expires_at = None
     db.commit()
     return reservation
 
 
-def start_pix(db: Session, code: str, nickname: str) -> Reservation:
+def start_pix(db: Session, code: str, nickname: str, phone: str) -> Reservation:
     if settings.payment_provider == "none":
         raise BookingError("O pagamento pelo site está desligado.")
     reservation = get_locked(db, code)
@@ -234,6 +239,7 @@ def start_pix(db: Session, code: str, nickname: str) -> Reservation:
         log.error("Falha ao criar Pix: %s", error)
         raise BookingError("Não conseguimos gerar o Pix agora. Tente de novo.", 502) from error
     reservation.nickname = nickname
+    reservation.phone = phone
     reservation.status = Status.AWAITING_PIX
     reservation.charge_id = charge.id
     reservation.pix_code = charge.pix_code

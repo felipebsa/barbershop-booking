@@ -9,17 +9,28 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 import schedule
+from alerts import send_pending
 from booking import BookingError, settle_due
 from database import SessionLocal, engine
 from routes.agenda import router as agenda_router
 from routes.auth import ensure_owner
 from routes.auth import router as auth_router
 from routes.booking import router as booking_router
+from routes.device import router as device_router
 from routes.schedule import router as schedule_router
 from routes.service import router as service_router
 
 logging.basicConfig(level=logging.INFO)
 STATIC = Path(__file__).resolve().parent / "static"  # site pronto do Astro
+
+
+def alert_clock(stop: threading.Event) -> None:
+    """Separado do outro relógio: um aviso lento não pode atrasar a conferência do Pix."""
+    while not stop.wait(3):
+        try:
+            send_pending()
+        except Exception:
+            logging.getLogger("alerts").exception("Falha nos avisos")
 
 
 def clock(stop: threading.Event) -> None:
@@ -41,8 +52,8 @@ async def lifespan(app: FastAPI):
         ensure_owner(db)
         schedule.sync(db)
     stop = threading.Event()
-    thread = threading.Thread(target=clock, args=(stop,), daemon=True)
-    thread.start()
+    for target in (clock, alert_clock):
+        threading.Thread(target=target, args=(stop,), daemon=True).start()
     yield
     stop.set()
 
@@ -67,6 +78,7 @@ app.include_router(booking_router)
 app.include_router(agenda_router)
 app.include_router(schedule_router)
 app.include_router(service_router)
+app.include_router(device_router)
 
 if STATIC.is_dir():
     app.mount("/", StaticFiles(directory=STATIC, html=True))

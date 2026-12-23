@@ -50,6 +50,12 @@ Os ajustes viram horários para as próximas 13 semanas, e o servidor confere is
 | `booking.py` | Regras da reserva |
 | `schedule.py` | Ajustes que viram horários |
 | `pix.py` | Pix simulado e Mercado Pago |
+| `alerts.py` | Avisos de reserva nova |
+| `backup.py` | Cópia e restauração do banco |
+
+## Avisos de reserva nova
+
+No painel, **Avisar neste aparelho** liga as notificações (Web Push, sem custo e sem aplicativo). Cada reserva feita pelo site avisa uma vez, com o painel aberto ou fechado. O site precisa estar em HTTPS, e no iPhone o painel precisa ser adicionado à Tela de Início antes. Sair do painel ou trocar a senha desliga os avisos. A chave dos avisos sai da `SECRET_KEY`: se ela mudar, ligue os avisos de novo.
 
 ## Modos de pagamento
 
@@ -57,7 +63,7 @@ Os ajustes viram horários para as próximas 13 semanas, e o servidor confere is
 
 | Valor | Como funciona |
 |---|---|
-| `none` | A reserva vale assim que o cliente põe o apelido. Ele paga na barbearia. Cada conexão pode ter até 3 horários futuros marcados |
+| `none` | A reserva vale assim que o cliente põe o apelido e o WhatsApp. Ele paga na barbearia. Cada conexão pode ter até 3 horários futuros marcados |
 | `simulated` | Pix de mentira, para testar |
 | `mercadopago` | Pix de verdade, com confirmação automática |
 
@@ -69,7 +75,7 @@ A conta do dono é criada a partir de `ADMIN_USERNAME` e `ADMIN_PASSWORD` quando
 
 | Momento | O que acontece |
 |---|---|
-| Tocou no horário | Bloqueado por 2 minutos para digitar o apelido |
+| Tocou no horário | Bloqueado por 2 minutos para digitar o apelido e o WhatsApp |
 | Gerou o Pix | Mais 5 minutos para pagar |
 | Pagou | O sistema consulta o Mercado Pago e confirma |
 | Não pagou | A cobrança é cancelada e o horário volta para a agenda |
@@ -88,6 +94,18 @@ O bloqueio é feito no PostgreSQL (`SELECT ... FOR UPDATE`), então dois cliques
 3. Gere o domínio em Settings > Networking. Deixe uma réplica só.
 
 **Com `simulated`, qualquer pessoa confirma reserva sem pagar.** Não divulgue o link antes de trocar.
+
+## Backup
+
+1. No Railway, abra o serviço do PostgreSQL, aba **Backups**, e ligue o agendamento diário e o semanal. Essas cópias ficam dentro do Railway e somem se o volume for apagado.
+2. De vez em quando, guarde uma cópia fora de lá. No seu computador, dentro de `backend`, com a `DATABASE_PUBLIC_URL` do PostgreSQL do Railway na variável `DATABASE_URL`:
+
+```bash
+python backup.py save                      # cria agenda-AAAA-MM-DD-HHMMSS.zip
+python backup.py restore agenda-....zip    # só em banco novo, nunca por cima de um em uso
+```
+
+O arquivo tem nome e WhatsApp de clientes. Guarde em lugar seguro e nunca no Git.
 
 ## Ligar o Pix de verdade
 

@@ -12,7 +12,7 @@ from models.service import Service
 from models.slot import Slot
 
 from tests.test_agenda import starts
-from tests.test_booking import hold, hold_and_pix
+from tests.test_booking import PHONE, hold, hold_and_pix
 
 MONDAY = schedule.monday(schedule.today()) + timedelta(days=7)
 
@@ -109,7 +109,7 @@ def test_booking_beside_lunch_change_is_reported(client, owner, hours):
 def test_customer_mid_checkout_keeps_the_slot(client, owner, hours):
     code = hold(client, at(MONDAY, "08:45")).json()["code"]
     save(owner, {0: {"works": False}})
-    reply = client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé"})
+    reply = client.post(f"/api/reservations/{code}/pix", json={"nickname": "Zé", "phone": PHONE})
     assert reply.json()["status"] == "awaiting_pix"
     client.delete(f"/api/reservations/{code}")  # desistiu: o horário não volta para a agenda
     assert times(owner, MONDAY) == []

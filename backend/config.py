@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     hold_minutes: int = Field(default=2, ge=1, le=15)
     pix_minutes: int = Field(default=5, ge=2, le=25)
     lead_minutes: int = Field(default=30, ge=0)
+    railway_public_domain: str = ""  # o Railway preenche sozinho
     timezone: str = "America/Sao_Paulo"
 
     @model_validator(mode="after")
@@ -38,6 +39,13 @@ class Settings(BaseSettings):
             if missing:
                 raise ValueError(f"Faltam variáveis do Mercado Pago: {', '.join(missing)}")
         return self
+
+    @property
+    def contact(self) -> str:
+        """Quem manda os avisos. O serviço de push exige um endereço ou e-mail de contato."""
+        if self.railway_public_domain:
+            return f"https://{self.railway_public_domain}"
+        return "mailto:contato@example.com"
 
     @property
     def tz(self) -> ZoneInfo:

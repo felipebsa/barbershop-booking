@@ -44,6 +44,7 @@ class SchemaOutside(BaseModel):
     """Reserva que continua valendo mesmo fora dos novos horários."""
 
     nickname: str
+    phone: str | None
     start: datetime
 
 

@@ -2,7 +2,7 @@
 import { api } from "./api";
 import { longDay } from "./format";
 import { setLabel } from "./icons";
-import { fail, reloadWeek, say, warnOutside } from "./panel";
+import { fail, type Outside, reloadWeek, say, warnOutside } from "./panel";
 
 interface WorkDay {
   weekday: number;
@@ -18,7 +18,6 @@ interface Schedule {
   days: WorkDay[];
   days_off: { id: number; start_date: string; end_date: string }[];
 }
-type Outside = { nickname: string; start: string }[];
 
 const DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -134,7 +133,7 @@ form.addEventListener("submit", async (event) => {
   const button = form.querySelector<HTMLButtonElement>("button.btn")!;
   button.disabled = true;
   try {
-    const outside = await api<Outside>("/admin/schedule", "PUT", {
+    const outside = await api<Outside[]>("/admin/schedule", "PUT", {
       slot_minutes: Number(data.get("slot_minutes")),
       weeks_visible: Number(data.get("weeks_visible")),
       lunch_start: lunch ? data.get("lunch_start") : null,
@@ -164,7 +163,7 @@ dateField("start_date").addEventListener("change", () => {
 offForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   try {
-    const outside = await api<Outside>("/admin/days-off", "POST", {
+    const outside = await api<Outside[]>("/admin/days-off", "POST", {
       start_date: dateField("start_date").value,
       end_date: dateField("end_date").value,
     });
