@@ -17,6 +17,18 @@ class Status(StrEnum):
     REFUNDED = "refunded"
 
 
+class User(Base):
+    """Quem entra no painel."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(40), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(100))
+    # Vai dentro do token. Aumenta quando a senha muda, e os tokens antigos param de valer.
+    token_version: Mapped[int] = mapped_column(default=1)
+
+
 class Service(Base):
     __tablename__ = "services"
 

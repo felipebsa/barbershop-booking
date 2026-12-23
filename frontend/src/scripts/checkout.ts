@@ -1,11 +1,11 @@
-import { api, ApiError, type Reservation } from "./api";
+import { api, ApiError, type Payment, type Reservation } from "./api";
 import { icon, setLabel } from "./icons";
 import { clock, dayOf, longDay, money, timeOf } from "./format";
 
 interface Options {
   hold_minutes: number;
   pix_minutes: number;
-  simulated: boolean;
+  payment: Payment;
 }
 
 const STORAGE = "reserva";
@@ -46,11 +46,14 @@ function render() {
   $("checkout-price").textContent = money(reservation.price_cents);
   $("checkout-day").textContent = longDay(dayOf(reservation.start));
   $("checkout-time").textContent = `${timeOf(reservation.start)} às ${timeOf(reservation.end)}`;
-  $("checkout-message").textContent = MESSAGES[status]?.[1] ?? "";
+  $("checkout-message").textContent =
+    status === "expired" && options.payment === "none"
+      ? "O horário voltou para a agenda. Escolha de novo para marcar."
+      : (MESSAGES[status]?.[1] ?? "");
   setLabel($("checkout-close"), "x", waiting ? "Desistir do horário" : "Fechar");
   $("checkout-timer").hidden = !waiting;
-  if (!options.simulated) $("checkout-demo").hidden = true;
-  $("checkout-test").hidden = !options.simulated;
+  if (options.payment !== "simulated") $("checkout-demo").hidden = true;
+  $("checkout-test").hidden = options.payment !== "simulated";
   setLabel($("pix-copy"), "copy", "Copiar código Pix");
   if (reservation.pix_qr) {
     $<HTMLImageElement>("pix-qr").src = reservation.pix_qr;
@@ -163,8 +166,9 @@ async function submit(button: HTMLButtonElement, action: () => Promise<Reservati
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   const nickname = $<HTMLInputElement>("nickname").value;
-  submit(form.querySelector("button")!, () =>
-    api(`/reservations/${reservation.code}/pix`, "POST", { nickname }),
+  const step = options.payment === "none" ? "confirm" : "pix";
+  submit($("checkout-submit") as HTMLButtonElement, () =>
+    api(`/reservations/${reservation.code}/${step}`, "POST", { nickname }),
   );
 });
 

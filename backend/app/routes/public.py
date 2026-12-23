@@ -11,7 +11,7 @@ from app.calendar import bounds, current_minutes, local, monday
 from app.config import settings
 from app.database import get_db
 from app.models import Reservation, Service, Slot, Status
-from app.schemas import HoldIn, PixIn, ReservationOut, ServiceOut
+from app.schemas import HoldIn, NicknameIn, ReservationOut, ServiceOut
 
 router = APIRouter(prefix="/api")
 
@@ -52,7 +52,7 @@ def config(db: Session = Depends(get_db)):
         "slot_minutes": current_minutes(db),
         "hold_minutes": settings.hold_minutes,
         "pix_minutes": settings.pix_minutes,
-        "simulated": settings.payment_provider == "simulated",
+        "payment": settings.payment_provider,
     }
 
 
@@ -87,14 +87,19 @@ def week(start: date | None = None, db: Session = Depends(get_db)):
 @router.post("/reservations", status_code=201)
 def create(data: HoldIn, request: Request, db: Session = Depends(get_db)) -> ReservationOut:
     # O IP em si não é guardado, só um resumo para limitar abuso.
-    raw = f"{settings.session_secret}:{client_ip(request)}"
+    raw = f"{settings.secret_key}:{client_ip(request)}"
     client_hash = hashlib.sha256(raw.encode()).hexdigest()[:32]
     return present(booking.hold(db, data.service_id, data.start, client_hash))
 
 
 @router.post("/reservations/{code}/pix")
-def pay(code: str, data: PixIn, db: Session = Depends(get_db)) -> ReservationOut:
+def pay(code: str, data: NicknameIn, db: Session = Depends(get_db)) -> ReservationOut:
     return present(booking.start_pix(db, code, data.nickname))
+
+
+@router.post("/reservations/{code}/confirm")
+def confirm(code: str, data: NicknameIn, db: Session = Depends(get_db)) -> ReservationOut:
+    return present(booking.confirm_without_payment(db, code, data.nickname))
 
 
 @router.get("/reservations/{code}")
@@ -112,7 +117,7 @@ def abandon(code: str, db: Session = Depends(get_db)) -> None:
 
 @router.post("/webhooks/mercadopago")
 def mercadopago_webhook(request: Request, db: Session = Depends(get_db)):
-    if settings.payment_provider != "mercadopago":
+    if not isinstance(pix.provider, pix.MercadoPagoPix) or not settings.mp_webhook_secret:
         raise HTTPException(404)
     charge_id = request.query_params.get("data.id", "")
     if not pix.valid_mp_signature(

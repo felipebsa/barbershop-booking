@@ -1,4 +1,4 @@
-import { api, ApiError, type Service } from "./api";
+import { api, ApiError, clearToken, saveToken, type Service } from "./api";
 import { icon, setLabel } from "./icons";
 import { addDays, dayNumber, dayOf, longDay, money, timeOf, weekdayShort, weekDays, weekLabel } from "./format";
 
@@ -69,8 +69,10 @@ async function run(action: () => Promise<unknown>, done?: string) {
 }
 
 function fail(error: unknown) {
-  if (error instanceof ApiError && error.status === 401) show(false);
-  else say((error as Error).message, true);
+  if (error instanceof ApiError && error.status === 401) {
+    clearToken();
+    show(false);
+  } else say((error as Error).message, true);
 }
 
 async function load(start?: string) {
@@ -153,7 +155,9 @@ function render() {
   );
   const paid = [...booked.values()].filter((b) => b.paid).reduce((sum, b) => sum + b.price_cents, 0);
   const free = week.slots.filter((s) => !s.reservation && s.start > week.now).length;
-  $("summary").textContent = `${booked.size} marcados, ${free} livres, ${money(paid)} pagos no Pix`;
+  $("summary").textContent =
+    `${booked.size} ${booked.size === 1 ? "marcado" : "marcados"}, ${free} ${free === 1 ? "livre" : "livres"}` + (paid ? `, ${money(paid)} pagos no Pix` : "");
+  $("legend").hidden = !booked.size;
 
   $("refunds").hidden = !week.refunds_pending.length;
   $("refunds").textContent = week.refunds_pending
@@ -457,7 +461,13 @@ $<HTMLFormElement>("login-form").addEventListener("submit", async (event) => {
   const form = event.currentTarget as HTMLFormElement;
   $("login-error").hidden = true;
   try {
-    await api("/admin/login", "POST", { password: new FormData(form).get("password") });
+    const fields = new FormData(form);
+    const credentials = new URLSearchParams({
+      username: String(fields.get("username")),
+      password: String(fields.get("password")),
+    });
+    const { access_token } = await api<{ access_token: string }>("/auth/login", "POST", credentials);
+    saveToken(access_token);
     form.reset();
     await start();
   } catch (error) {
@@ -465,8 +475,8 @@ $<HTMLFormElement>("login-form").addEventListener("submit", async (event) => {
     $("login-error").hidden = false;
   }
 });
-$("logout").addEventListener("click", async () => {
-  await api("/admin/logout", "POST").catch(() => {});
+$("logout").addEventListener("click", () => {
+  clearToken();
   show(false);
 });
 

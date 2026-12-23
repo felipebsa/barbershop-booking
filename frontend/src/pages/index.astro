@@ -9,11 +9,15 @@ const rest = others.join(" ");
 const longest = Math.max(first.length, rest.length, 5);
 const whatsapp = b.whatsapp && `https://wa.me/${b.whatsapp}`;
 const { horasParaCancelar: horas, toleranciaMinutos: tolerancia } = b.regras;
+// Quarto item: "pix" ou "none" quando o texto só vale com ou sem pagamento pelo site.
 const rules = [
-  ["calendar-sync", `Até ${horas} horas antes`, "Escolha outro horário ou receba o valor todo de volta."],
-  ["calendar-x", `Com menos de ${horas} horas`, "Dá para remarcar uma vez. Se desistir, a devolução não é automática: fale com a barbearia."],
+  ["calendar-sync", `Até ${horas} horas antes`, "Escolha outro horário ou receba o valor todo de volta.", "pix"],
+  ["calendar-sync", `Até ${horas} horas antes`, "Escolha outro horário ou desista, sem custo.", "none"],
+  ["calendar-x", `Com menos de ${horas} horas`, "Dá para remarcar uma vez. Se desistir, a devolução não é automática: fale com a barbearia.", "pix"],
+  ["calendar-x", `Com menos de ${horas} horas`, "Dá para remarcar uma vez. Se for desistir, avise assim que puder para liberar o horário.", "none"],
   ["timer", "Se você atrasar", `A tolerância é de ${tolerancia} minutos. Depois disso, atendemos se couber ou remarcamos. Quem falta sem avisar perde o horário.`],
-  ["store", "Se a barbearia cancelar", "Você escolhe entre outro horário e o dinheiro de volta."],
+  ["store", "Se a barbearia cancelar", "Você escolhe entre outro horário e o dinheiro de volta.", "pix"],
+  ["store", "Se a barbearia cancelar", "Você escolhe outro horário.", "none"],
 ];
 const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 ---
@@ -41,7 +45,8 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 
     <div class="mt-auto grid items-end gap-6 px-5 pt-8 pb-7 md:grid-cols-[1fr_auto] md:px-10 md:pb-9">
       <p class="max-w-[26ch] text-xl leading-tight font-semibold text-balance md:text-3xl">
-        Escolha o horário, pague no Pix e só apareça na hora.
+        <span data-when="pix">Escolha o horário, pague no Pix e só apareça na hora.</span>
+        <span data-when="none">Escolha o horário pelo celular e só apareça na hora.</span>
       </p>
       <div class="flex flex-wrap items-center gap-x-8 gap-y-4">
         <p>
@@ -65,7 +70,8 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
           <ol class="mt-6 grid gap-4 text-lg font-semibold">
             <li class="with-icon"><Icon name="scissors" class="text-red" />Escolha o serviço</li>
             <li class="with-icon"><Icon name="calendar-check" class="text-red" />Toque em um horário livre</li>
-            <li class="with-icon"><Icon name="pix" class="text-[#0b7d73]" />Pague no Pix e está marcado</li>
+            <li class="with-icon" data-when="pix"><Icon name="pix" class="text-[#0b7d73]" />Pague no Pix e está marcado</li>
+            <li class="with-icon" data-when="none"><Icon name="user-round" class="text-red" />Diga o seu nome e está marcado</li>
           </ol>
         </div>
         <fieldset>
@@ -103,8 +109,8 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
     <section class="px-5 pb-24 md:px-10 md:pb-28">
       <h2 class="text-3xl md:text-5xl">Se precisar mudar</h2>
       <dl class="mt-8 grid gap-x-10 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-        {rules.map(([symbol, when, what]) => (
-          <div class="border-t-[1.5px] border-ink pt-4">
+        {rules.map(([symbol, when, what, payment]) => (
+          <div data-when={payment} class="border-t-[1.5px] border-ink pt-4">
             <dt class="with-icon text-xl leading-tight font-semibold"><Icon name={symbol} />{when}</dt>
             <dd class="mt-2 max-w-[38ch] text-mute">{what}</dd>
           </div>
@@ -165,8 +171,13 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
           <span class="with-icon"><Icon name="user-round" />Seu nome ou apelido</span>
           <input id="nickname" class="field font-normal" name="nickname" required minlength="2" maxlength="40" autocomplete="nickname" />
         </label>
-        <p class="text-mute">Até {horas} horas antes você remarca ou recebe tudo de volta. A tolerância de atraso é de {tolerancia} minutos.</p>
-        <button class="btn btn-pix text-lg"><Icon name="pix" />Pagar com Pix</button>
+        <p class="text-mute"><span data-when="pix">Até {horas} horas antes você remarca ou recebe tudo de volta.</span>{" "}
+          <span data-when="none">Você paga na barbearia. Se precisar mudar, avise até {horas} horas antes.</span>{" "}
+          A tolerância de atraso é de {tolerancia} minutos.</p>
+        <button id="checkout-submit" class="btn btn-pix text-lg">
+          <span class="with-icon" data-when="pix"><Icon name="pix" />Pagar com Pix</span>
+          <span class="with-icon" data-when="none"><Icon name="check" />Confirmar horário</span>
+        </button>
       </form>
 
       <div data-step="awaiting_pix" class="grid gap-5">
@@ -190,7 +201,11 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
       </div>
 
       <div data-step="confirmed" class="grid gap-4 text-lg">
-        <p>Pix recebido. É só chegar no horário e dizer o seu apelido.</p>
+        <p>
+          <span data-when="pix">Pix recebido.</span>{" "}
+          É só chegar no horário e dizer o seu apelido.{" "}
+          <span data-when="none">O pagamento é na barbearia.</span>
+        </p>
         {b.endereco && (
           <p>
             <strong class="with-icon font-semibold"><Icon name="map-pin" />Onde fica</strong><br />

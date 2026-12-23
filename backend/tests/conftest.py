@@ -4,7 +4,8 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/barbearia_test"
 )
 os.environ["ADMIN_PASSWORD"] = "senha-de-teste"
-os.environ["SESSION_SECRET"] = "x" * 32
+os.environ["ADMIN_USERNAME"] = "dono"
+os.environ["SECRET_KEY"] = "x" * 32
 os.environ["PAYMENT_PROVIDER"] = "simulated"
 os.environ["MP_WEBHOOK_SECRET"] = "segredo"
 
@@ -21,6 +22,10 @@ from app.config import settings
 from app.database import SessionLocal, engine
 from app.main import app
 from app.models import Service, Slot
+from app.routes import auth
+from app.security import ensure_owner, pwd_context
+
+pwd_context.update(bcrypt__rounds=4)  # hash barato, só nos testes
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -33,7 +38,10 @@ def schema():
 @pytest.fixture(autouse=True)
 def clean(schema, monkeypatch):
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE slots, reservations, services RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE slots, reservations, services, users RESTART IDENTITY CASCADE"))
+    auth.failures.clear()
+    with SessionLocal() as session:
+        ensure_owner(session)
     monkeypatch.setattr(pix, "provider", pix.SimulatedPix())
 
 
@@ -51,7 +59,9 @@ def client():
 
 @pytest.fixture
 def owner(client):
-    assert client.post("/api/admin/login", json={"password": "senha-de-teste"}).status_code == 204
+    form = {"username": "dono", "password": "senha-de-teste"}
+    token = client.post("/api/auth/login", data=form).json()["access_token"]
+    client.headers["Authorization"] = f"Bearer {token}"
     return client
 
 

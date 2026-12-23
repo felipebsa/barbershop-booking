@@ -2,11 +2,11 @@
 
 [Português](README.pt-BR.md)
 
-Booking website for a barbershop: a weekly calendar, a slot that is only confirmed after payment with Pix (Brazil's instant payment), and an owner dashboard. The demo brand, Quinta Navalha, is made up.
+Booking website for a barbershop: a weekly calendar, slots that two people can't take at once, optional payment with Pix (Brazil's instant payment), and an owner dashboard with JWT login. The demo brand, Quinta Navalha, is made up.
 
 FastAPI and PostgreSQL in the back, Astro and Tailwind CSS in the front. In production it is a single service: FastAPI also serves the pages.
 
-**Status:** tested with a simulated Pix. The Mercado Pago integration follows their documentation and has not been tested with a real account yet.
+**Status:** tested without payment and with a simulated Pix. The Mercado Pago integration follows their documentation and has not been tested with a real account yet.
 
 ## Run it on your computer
 
@@ -16,7 +16,7 @@ docker compose up -d
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env        # fill in ADMIN_PASSWORD and SESSION_SECRET
+cp .env.example .env        # fill in ADMIN_PASSWORD and SECRET_KEY
 alembic upgrade head
 uvicorn app.main:app --reload
 
@@ -36,7 +36,21 @@ Tests: run `pytest` inside `backend`.
 
 Shop name, WhatsApp, address, photos and the cancellation rules are in `frontend/src/barbearia.ts`.
 
-## How a booking works
+## Payment modes
+
+`PAYMENT_PROVIDER` picks one, and the texts on the site follow it. Changing it needs only a restart.
+
+| Value | How it works |
+|---|---|
+| `none` | The booking is confirmed right after the nickname. The customer pays at the shop. Each connection can have up to 3 upcoming bookings |
+| `simulated` | Fake Pix, for testing |
+| `mercadopago` | Real Pix, confirmed automatically |
+
+## Dashboard login
+
+The owner account is created from `ADMIN_USERNAME` and `ADMIN_PASSWORD` when the server starts, and the password is stored as a bcrypt hash. `POST /api/auth/login` returns a JWT that goes in the `Authorization: Bearer` header and lasts `TOKEN_EXPIRE_DAYS`. To change the password, change the variable and restart: old tokens stop working.
+
+## How a booking with Pix works
 
 | Moment | What happens |
 |---|---|
@@ -53,9 +67,9 @@ The hold is done in PostgreSQL (`SELECT ... FOR UPDATE`), so two clicks at the s
 1. Create a project from this repository and add a PostgreSQL.
 2. In the site service, under Variables:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
-   - `ADMIN_PASSWORD` = dashboard password, 8 characters or more
-   - `SESSION_SECRET` = output of `openssl rand -hex 32`
-   - `PAYMENT_PROVIDER` = `simulated` for testing
+   - `ADMIN_USERNAME` and `ADMIN_PASSWORD` = dashboard login, password with 8 characters or more
+   - `SECRET_KEY` = output of `openssl rand -hex 32`
+   - `PAYMENT_PROVIDER` = `none` to start without online payment
 3. Generate the domain under Settings, Networking. Keep a single replica.
 
 **With `simulated`, anyone can confirm a booking without paying.** Don't share the link before switching.

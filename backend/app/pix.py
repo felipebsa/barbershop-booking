@@ -63,6 +63,15 @@ class SimulatedPix:
         self.fetch(charge_id).status = "refunded"
 
 
+class DisabledPix:
+    """Sem Pix. Só é chamado se sobrou cobrança de quando havia: ela fica pendente."""
+
+    def _off(self, *_):
+        raise PixError("o Pix está desligado")
+
+    create = fetch = cancel = refund = _off
+
+
 class MercadoPagoPix:
     """API Orders do Mercado Pago.
 
@@ -165,6 +174,13 @@ def valid_mp_signature(signature: str, request_id: str, data_id: str) -> bool:
     return False
 
 
-provider: PixProvider = (
-    MercadoPagoPix() if settings.payment_provider == "mercadopago" else SimulatedPix()
-)
+def build_provider() -> PixProvider:
+    if settings.payment_provider == "simulated":
+        return SimulatedPix()
+    # Com o Pix desligado, as credenciais ainda servem para terminar devoluções pendentes.
+    if settings.mp_access_token:
+        return MercadoPagoPix()
+    return DisabledPix()
+
+
+provider: PixProvider = build_provider()

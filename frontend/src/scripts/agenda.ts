@@ -1,4 +1,4 @@
-import { api, ApiError, type Reservation, type Service } from "./api";
+import { api, ApiError, type Payment, type Reservation, type Service } from "./api";
 import { icon } from "./icons";
 import { openReservation, resumeReservation } from "./checkout";
 import {
@@ -10,7 +10,7 @@ interface Config {
   slot_minutes: number;
   hold_minutes: number;
   pix_minutes: number;
-  simulated: boolean;
+  payment: Payment;
 }
 interface Week {
   week: string;
@@ -184,9 +184,10 @@ next.addEventListener("click", go(7));
 
 try {
   config = await api<Config>("/config");
+  document.documentElement.dataset.payment = config.payment === "none" ? "none" : "pix";
   $("rules").textContent =
     `Ao tocar em um horário, ele fica seguro para você por ${config.hold_minutes} minutos. ` +
-    `Depois de gerar o Pix, são ${config.pix_minutes} minutos para pagar.`;
+    (config.payment === "none" ? "" : `Depois de gerar o Pix, são ${config.pix_minutes} minutos para pagar.`);
   if (config.services.length) {
     service = config.services[0];
     renderServices();
@@ -200,6 +201,7 @@ try {
   }
   await resumeReservation(config, () => week && refresh());
 } catch (error) {
+  document.documentElement.dataset.payment ??= "pix";
   $("next-free").textContent = "indisponível agora";
   say((error as ApiError).message);
 }

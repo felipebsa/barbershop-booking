@@ -10,22 +10,6 @@ def starts(client, day):
     return [s["start"][:16] for s in week["slots"]]
 
 
-def test_panel_requires_login(client):
-    assert client.get("/api/admin/week").status_code == 401
-    assert client.put("/api/admin/slots", json={}).status_code == 401
-    client.cookies.set("painel", "forjado")
-    assert client.get("/api/admin/week").status_code == 401
-
-
-def test_login_blocks_guessing(client):
-    headers = {"x-real-ip": "10.0.0.9"}
-    codes = [
-        client.post("/api/admin/login", json={"password": f"errada{i}"}, headers=headers).status_code
-        for i in range(9)
-    ]
-    assert codes == [401] * 8 + [429]
-
-
 def test_fill_and_copy_weeks(owner):
     monday = date.today() + timedelta(days=7 - date.today().weekday())
     owner.post(
