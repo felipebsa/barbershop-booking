@@ -10,8 +10,19 @@ FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um
 
 ## Rodar no computador
 
+Só com o Docker aberto:
+
 ```bash
-docker compose up -d
+docker compose up --build -d
+docker compose exec site python demo.py    # opcional: clientes inventados
+```
+
+O site fica em http://localhost:4000 e o painel em http://localhost:4000/painel (usuário `dono`, senha `navalha123`). `docker compose down` desliga e guarda os dados; `docker compose down -v` apaga tudo.
+
+### Para programar
+
+```bash
+docker compose up -d db     # PostgreSQL na porta 5434
 
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate

@@ -1,13 +1,32 @@
-# Só para desenvolver: sobe o PostgreSQL com o banco do site e o dos testes.
+# Só para o seu computador: sobe o site pronto em http://localhost:4000 e o PostgreSQL na 5434.
+# Em produção o Railway usa o Dockerfile direto, com as próprias variáveis.
 services:
   db:
     image: postgres:16
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: barbearia
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5434:5432"]
     volumes:
       - dados:/var/lib/postgresql/data
       - ./backend/tests/create_db.sql:/docker-entrypoint-initdb.d/create_db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d barbearia"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  site:
+    build: .
+    ports: ["4000:8000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/barbearia
+      ADMIN_USERNAME: dono
+      ADMIN_PASSWORD: navalha123
+      SECRET_KEY: chave-usada-so-no-computador-local
+      PAYMENT_PROVIDER: none
+    depends_on:
+      db:
+        condition: service_healthy
 volumes:
   dados:
