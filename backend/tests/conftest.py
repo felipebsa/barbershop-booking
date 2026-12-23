@@ -1,7 +1,7 @@
 import os
 
 os.environ["DATABASE_URL"] = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/barbearia_test"
+    "TEST_DATABASE_URL", "postgresql://postgres:postgres@localhost:5434/barbearia_test"
 )
 os.environ["ADMIN_PASSWORD"] = "senha-de-teste"
 os.environ["ADMIN_USERNAME"] = "dono"
