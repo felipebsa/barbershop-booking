@@ -186,5 +186,5 @@ onSecondTap($("slot-stop"), () => {
   run(async () => {
     await api(`/admin/regulars/${regular_id}`, "DELETE");
     await reloadRegulars();
-  }, `${nickname} não é mais cliente fixo. Os próximos horários dele estão livres.`);
+  }, `${nickname} não é mais cliente fixo. Os próximos horários estão livres.`);
 });
