@@ -8,8 +8,9 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
+import regulars
 import schedule
-from alerts import send_pending
+from alerts import remind_owner, send_pending
 from booking import BookingError, settle_due
 from database import SessionLocal, engine
 from routes.agenda import router as agenda_router
@@ -17,6 +18,7 @@ from routes.auth import ensure_owner
 from routes.auth import router as auth_router
 from routes.booking import router as booking_router
 from routes.device import router as device_router
+from routes.reminder import router as reminder_router
 from routes.schedule import router as schedule_router
 from routes.service import router as service_router
 
@@ -29,6 +31,7 @@ def alert_clock(stop: threading.Event) -> None:
     while not stop.wait(3):
         try:
             send_pending()
+            remind_owner()
         except Exception:
             logging.getLogger("alerts").exception("Falha nos avisos")
 
@@ -42,6 +45,7 @@ def clock(stop: threading.Event) -> None:
             if turns % 20 == 0:  # a cada minuto; à meia-noite, abre o dia novo no fim da agenda
                 with SessionLocal() as db:
                     schedule.sync(db)
+                    regulars.extend(db)
         except Exception:
             logging.getLogger("clock").exception("Falha na rotina de reservas")
 
@@ -78,6 +82,7 @@ app.include_router(booking_router)
 app.include_router(agenda_router)
 app.include_router(schedule_router)
 app.include_router(service_router)
+app.include_router(reminder_router)
 app.include_router(device_router)
 
 if STATIC.is_dir():

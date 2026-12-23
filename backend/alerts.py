@@ -10,18 +10,19 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from py_vapid import Vapid
 from pywebpush import WebPushException, webpush
 from requests import RequestException
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from config import settings
 from database import SessionLocal
 from models.device import Device
 from models.reservation import Reservation, Status
-from schedule import local, now
+from schedule import get_schedule, local, midnight, now, today
 
 log = logging.getLogger("alerts")
 
 CURVE_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 GIVE_UP = timedelta(minutes=30)
+REMIND_AT = 18  # hora em que o dono é avisado de mandar os lembretes de amanhã
 WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 
 
@@ -94,3 +95,35 @@ def send_pending() -> None:
             if delivered and not any(delivered) and reservation.created_at > now() - GIVE_UP:
                 reservation.notified_at = None
             db.commit()
+
+
+def remind_owner() -> None:
+    """Uma vez por dia, no fim da tarde: há clientes de amanhã esperando o lembrete."""
+    if local(now()).hour < REMIND_AT:
+        return
+    with SessionLocal() as db:
+        schedule = get_schedule(db)
+        if schedule.reminded_on == today():
+            return
+        schedule.reminded_on = today()
+        first = midnight(today() + timedelta(days=1))
+        count = db.scalar(
+            select(func.count())
+            .select_from(Reservation)
+            .where(
+                Reservation.status == Status.CONFIRMED,
+                Reservation.phone.is_not(None),
+                Reservation.reminded_at.is_(None),
+                Reservation.start_at >= first,
+                Reservation.start_at < midnight(today() + timedelta(days=2)),
+            )
+        )
+        devices = db.scalars(select(Device)).all() if count else []
+        db.commit()
+        clients = "1 cliente marcado" if count == 1 else f"{count} clientes marcados"
+        for device in devices:
+            try:
+                send(device, f"Amanhã você tem {clients}", "Toque para mandar os lembretes no WhatsApp.")
+            except LookupError:
+                db.delete(device)
+        db.commit()

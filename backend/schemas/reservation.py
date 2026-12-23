@@ -1,6 +1,6 @@
 import re
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, StringConstraints
 
@@ -48,11 +48,15 @@ class SchemaOwnerBooking(BaseModel):
     start: AwareDatetime
     nickname: Nickname
     phone: Phone | None = None
-    weeks: int = Field(default=1, ge=1, le=12)
+    every_weeks: Literal[0, 1, 2] = 0  # 0: só desta vez
 
 
 class SchemaMove(BaseModel):
     start: AwareDatetime
+
+
+class SchemaChangeServices(BaseModel):
+    service_ids: Annotated[list[int], Field(min_length=1, max_length=10)]
 
 
 class SchemaCancel(BaseModel):
@@ -61,3 +65,12 @@ class SchemaCancel(BaseModel):
 
 class SchemaAttendance(BaseModel):
     came: bool
+
+
+class SchemaReminder(BaseModel):
+    code: str
+    nickname: str
+    phone: str | None
+    service_name: str
+    start: datetime
+    sent: bool

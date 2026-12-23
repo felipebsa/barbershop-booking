@@ -30,17 +30,24 @@ Testes: `pytest` dentro de `backend`.
 ## Primeiros passos no painel
 
 1. **Serviços**: cadastre nome, preço e quantos horários seguidos cada um ocupa (luzes = 2).
-2. **Horários**: a agenda já vem montada (segunda a sábado, das 8h às 20h, a cada 45 minutos, com almoço). Mude dias, horas, almoço, intervalo (30 min, 45 min ou 1 hora), folgas e quantas semanas o cliente vê (1 a 4).
-3. **Agenda > Abrir e fechar**: exceções de um dia só, como um encaixe ou um horário a menos.
-4. Cliente fixo: toque no horário livre e use **Repetir toda semana**.
+2. **Ajustes**: a semana normal já vem montada (segunda a sábado, das 8h às 20h, a cada 45 minutos, com almoço). Mude o horário e a pausa de cada dia, o intervalo (30 min, 45 min ou 1 hora), folgas e férias, e quantas semanas o cliente vê (1 a 4).
+3. **Agenda > Ajustar dia**: muda uma data só. Não atender, atender em outro horário ou abrir um horário a mais. Dá para desfazer.
+4. Cliente fixo: toque no horário livre e escolha **Toda semana** ou **A cada 2 semanas** em Repetir. Ele continua marcado até o dono parar.
+5. **Colocar na tela do celular**: o painel vira um ícone e abre como aplicativo.
 
 Nome, WhatsApp, endereço, fotos e os prazos de atraso e desistência ficam em `frontend/src/barbearia.ts`. A devolução é sempre decisão do dono: no painel, toque na reserva e escolha cancelar com ou sem devolver o Pix.
 
 Em **Serviços** fica também a contagem de serviços feitos. Cada reserva entra depois que o horário termina; toque nela e em **Não veio** para tirar uma falta, ou em um horário livre que já passou para anotar quem chegou sem marcar.
 
+Se o cliente resolver fazer mais alguma coisa na hora, toque na reserva e em **Adicionar serviço**. O preço soma, e o painel mostra quanto falta cobrar no local. O site não cobra de novo.
+
+## Lembretes
+
+Na véspera, a Agenda mostra **Lembrar clientes de amanhã**. Cada nome abre o WhatsApp do dono com a mensagem pronta, sem custo de envio. Às 18h, quem ligou os avisos recebe uma notificação para não esquecer.
+
 ## Como a agenda se monta
 
-Os ajustes viram horários para as próximas 13 semanas, e o servidor confere isso a cada minuto. Mudar os ajustes só troca horário livre: reserva feita continua valendo, e o painel avisa quais ficaram fora do novo expediente. O que foi aberto ou fechado à mão também é mantido, menos nos dias em que se marca folga. As regras estão em `backend/schedule.py`.
+Os ajustes viram horários para as próximas 13 semanas, e o servidor confere isso a cada minuto. Mudar os ajustes só troca horário livre: reserva feita continua valendo, e o painel avisa quais ficaram fora do novo expediente. O que foi aberto ou fechado à mão também é mantido, menos nos dias em que se marca folga ou outro horário. Folga vence o horário de uma data, que vence a semana normal. As regras estão em `backend/schedule.py`.
 
 ## Organização do backend
 
@@ -49,8 +56,9 @@ Os ajustes viram horários para as próximas 13 semanas, e o servidor confere is
 | `models/`, `schemas/`, `routes/` | Tabelas, formato dos dados e rotas, um arquivo por assunto |
 | `booking.py` | Regras da reserva |
 | `schedule.py` | Ajustes que viram horários |
+| `regulars.py` | Clientes fixos |
 | `pix.py` | Pix simulado e Mercado Pago |
-| `alerts.py` | Avisos de reserva nova |
+| `alerts.py` | Avisos de reserva nova e de lembretes |
 | `backup.py` | Cópia e restauração do banco |
 
 ## Avisos de reserva nova

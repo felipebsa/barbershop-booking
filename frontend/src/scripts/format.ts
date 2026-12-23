@@ -20,6 +20,10 @@ export const weekDays = (monday: string) => Array.from({ length: 7 }, (_, i) => 
 export const weekdayShort = (day: string) => format(day, { weekday: "short" }).replace(".", "");
 export const dayNumber = (day: string) => String(Number(day.slice(8)));
 export const longDay = (day: string) => format(day, { weekday: "long", day: "numeric", month: "long" });
+export const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+/** Título: "Quinta, 7 de janeiro". */
+export const dayTitle = (day: string) => capital(longDay(day).replace("-feira", ""));
+export const shortDate = (day: string) => `${dayNumber(day)}/${day.slice(5, 7)}`;
 export const relativeDay = (day: string, today: string) =>
   day === today ? "hoje" : day === addDays(today, 1) ? "amanhã" : longDay(day);
 
