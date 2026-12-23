@@ -165,7 +165,7 @@ export async function reloadRegulars() {
     ...list.map((regular) => {
       const when = `${DAYS[regular.weekday]} às ${regular.starts.slice(0, 5)}, ${regular.every_weeks === 1 ? "toda semana" : "a cada 2 semanas"}`;
       const text = el("span", "font-semibold", regular.nickname, el("small", "", when));
-      if (regular.skipped.length) text.append(el("small", "text-red!", `Sem vaga em ${regular.skipped.map(shortDate).join(", ")}`));
+      if (regular.skipped.length) text.append(el("small", "text-alert!", `Sem vaga em ${regular.skipped.map(shortDate).join(", ")}`));
       const stop = el("button", "link with-icon py-3");
       stop.type = "button";
       setLabel(stop, "x", "Parar");

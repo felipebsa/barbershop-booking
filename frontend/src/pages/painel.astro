@@ -11,7 +11,7 @@ import { barbearia } from "../barbearia";
     <meta name="apple-mobile-web-app-title" content="Agenda" />
   </Fragment>
   <main id="login" class="mx-auto grid min-h-svh max-w-sm content-center gap-8 px-5" hidden>
-    <img src={barbearia.logo} width="88" height="88" alt="" />
+    <a class="justify-self-start" href="/" aria-label={`${barbearia.nome}, ir para o site`}><img src={barbearia.logo} width="88" height="88" alt="" /></a>
     <h1 class="text-4xl">Painel da agenda</h1>
     <form id="login-form" class="grid gap-4">
       <label class="grid gap-2 font-semibold">
@@ -23,14 +23,16 @@ import { barbearia } from "../barbearia";
         <input class="field font-normal" name="password" type="password" id="password" required autocomplete="current-password" />
       </label>
       <button class="btn"><Icon name="lock-open" />Entrar</button>
-      <p id="login-error" class="font-semibold text-red" role="alert" hidden></p>
+      <p id="login-error" class="font-semibold text-alert" role="alert" hidden></p>
     </form>
   </main>
 
   <div id="panel" hidden>
-    <header class="flex items-center gap-x-8 bg-ink px-5 py-2 text-white md:px-8">
-      <img src={barbearia.logo} width="40" height="40" alt="" />
-      <span class="font-semibold min-[56rem]:hidden">{barbearia.nome}</span>
+    <header class="flex items-center gap-x-8 bg-night px-5 py-2 text-white md:px-8">
+      <a class="flex min-h-12 items-center gap-3" href="/" aria-label={`${barbearia.nome}, ir para o site`}>
+        <img src={barbearia.logo} width="40" height="40" alt="" />
+        <span class="font-semibold min-[56rem]:hidden">{barbearia.nome}</span>
+      </a>
       <nav id="nav" aria-label="Partes do painel">
         <button data-tab="agenda" aria-pressed="true"><Icon name="calendar-days" />Agenda</button>
         <button data-tab="services" aria-pressed="false"><Icon name="scissors" />Serviços</button>
@@ -47,7 +49,7 @@ import { barbearia } from "../barbearia";
         <button id="hint-cancel" class="link with-icon py-2 font-semibold"><Icon name="x" />Desistir</button>
       </div>
       <p id="refunds" class="mb-4 rounded-sm bg-red px-4 py-3 font-semibold text-white" hidden></p>
-      <section id="warn" class="appear mb-4 rounded-sm bg-white p-4" aria-labelledby="warn-text" hidden>
+      <section id="warn" class="appear mb-4 rounded-sm bg-card p-4" aria-labelledby="warn-text" hidden>
         <h2 id="warn-text" class="font-sans! text-lg! font-semibold! leading-snug! tracking-normal!"></h2>
         <ul id="warn-list" class="mt-2"></ul>
         <button id="warn-close" class="btn mt-4 w-full sm:w-auto"><Icon name="check" />Já resolvi</button>
@@ -130,13 +132,28 @@ import { barbearia } from "../barbearia";
         <ul id="regulars"></ul>
       </section>
 
+      <section class="mt-12" aria-labelledby="theme-title">
+        <h2 id="theme-title" class="legend"><Icon name="moon" />Aparência</h2>
+        <div id="theme" class="pills grid-cols-3" role="radiogroup" aria-labelledby="theme-title">
+          <label><span class="grid justify-items-center gap-1 py-2"><Icon name="smartphone" />Automático</span><input type="radio" name="theme" value="" /></label>
+          <label><span class="grid justify-items-center gap-1 py-2"><Icon name="sun" />Claro</span><input type="radio" name="theme" value="light" /></label>
+          <label><span class="grid justify-items-center gap-1 py-2"><Icon name="moon" />Escuro</span><input type="radio" name="theme" value="dark" /></label>
+        </div>
+        <p class="mt-3 text-mute">No automático, segue o modo do seu aparelho.</p>
+      </section>
+
       <section class="mt-12" aria-labelledby="device-title">
         <h2 id="device-title" class="legend"><Icon name="smartphone" />Neste celular</h2>
         <div class="grid gap-3 sm:justify-items-start">
           <button id="alerts" class="btn btn-line" aria-pressed="false" hidden></button>
           <button id="install" class="btn btn-line" data-install hidden><Icon name="plus" />Colocar na tela do celular</button>
-          <button id="logout" class="btn btn-line"><Icon name="log-out" />Sair do painel</button>
         </div>
+      </section>
+
+      <section class="mt-12" aria-labelledby="account-title">
+        <h2 id="account-title" class="legend"><Icon name="user-round" />Sua conta</h2>
+        <p class="mb-4">Você entrou como <strong data-username></strong>.</p>
+        <button id="logout" class="btn btn-line w-full sm:w-auto"><Icon name="log-out" />Sair da conta</button>
       </section>
     </main>
   </div>
@@ -219,6 +236,15 @@ import { barbearia } from "../barbearia";
     </div>
   </dialog>
 
+  <dialog id="logout-sheet" class="sheet" aria-labelledby="logout-title">
+    <div class="flex min-h-full flex-col gap-4">
+      <h2 id="logout-title" class="text-3xl">Quer mesmo sair?</h2>
+      <p>Você vai sair da conta <strong data-username></strong> neste aparelho. Os avisos param de chegar aqui, e para voltar é preciso digitar a senha.</p>
+      <button class="btn mt-2" data-dismiss type="button"><Icon name="arrow-left" />Continuar no painel</button>
+      <button id="logout-sure" class="btn btn-line btn-danger" type="button"><Icon name="log-out" />Sair da conta</button>
+    </div>
+  </dialog>
+
   <dialog id="reminders-sheet" class="sheet" aria-labelledby="reminders-title">
     <div class="flex min-h-full flex-col gap-4">
       <div class="flex items-start justify-between gap-4">
@@ -275,7 +301,7 @@ import { barbearia } from "../barbearia";
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
-    background: var(--color-ink);
+    background: var(--color-night);
     color: white;
   }
   #nav button {
@@ -334,16 +360,16 @@ import { barbearia } from "../barbearia";
     min-height: 3.25rem;
     margin-bottom: 0.75rem;
     padding: 0 1rem;
-    background: white;
+    background: var(--color-card);
     border-radius: 4px;
     text-align: left;
     font-weight: 600;
   }
   [data-moving] .strip { display: none; }
-  .strip > .icon:first-child { color: #0f7a3e; }
-  #install-tip > .icon:first-child { color: var(--color-navy); }
+  .strip > .icon:first-child { color: var(--color-good); }
+  #install-tip > .icon:first-child { color: inherit; }
   .arrow, .close { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 4px; }
-  .arrow:hover, .close:hover { background: white; }
+  .arrow:hover, .close:hover { background: var(--color-card); }
   .close { margin: -0.5rem -0.75rem 0 0; }
 
   .day-tab {
@@ -357,9 +383,9 @@ import { barbearia } from "../barbearia";
   }
   .day-tab small { font-size: 0.8125rem; color: var(--color-mute); }
   .day-tab strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
-  .day-tab.today strong { color: var(--color-red); }
-  .day-tab[aria-pressed="true"] { background: var(--color-ink); color: white; }
-  .day-tab[aria-pressed="true"] :is(small, strong) { color: white; }
+  .day-tab.today strong { color: var(--color-alert); }
+  .day-tab[aria-pressed="true"] { background: var(--color-ink); color: var(--color-on-ink); }
+  .day-tab[aria-pressed="true"] :is(small, strong) { color: inherit; }
 
   .day-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
   .day-head h2 { grid-column: 1 / -1; font-size: 1.25rem; line-height: 1.1; }
@@ -388,12 +414,12 @@ import { barbearia } from "../barbearia";
   .cell b { font-weight: 600; }
   .cell small { font-size: 0.875rem; }
   .cell .tag { font-size: 0.9375rem; font-weight: 600; }
-  .cell.free { background: white; }
+  .cell.free { background: var(--color-card); }
   .cell.free b { font-weight: 400; color: var(--color-mute); }
   .cell.booked { min-height: 4rem; background: var(--color-navy); color: white; }
   .cell.missed { background: transparent; color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
   .cell.missed b { text-decoration: line-through; }
-  .cell.held { background: repeating-linear-gradient(115deg, #dfe3e3 0 8px, #cdd4d4 8px 16px); }
+  .cell.held { background: repeating-linear-gradient(115deg, var(--color-stripe-a) 0 8px, var(--color-stripe-b) 8px 16px); }
   .cell.closed { color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
   .cell.closed b { font-weight: 400; }
   @media (hover: hover) {
@@ -409,15 +435,15 @@ import { barbearia } from "../barbearia";
     gap: 1rem;
     min-height: 3.75rem;
     padding: 0 1rem;
-    background: white;
+    background: var(--color-card);
     border-radius: 4px;
     box-shadow: inset 0 0 0 1.5px var(--color-line);
     text-align: left;
     font-weight: 600;
   }
   .option:hover, .option[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
-  .btn-danger { color: var(--color-red); box-shadow: inset 0 0 0 1.5px var(--color-red); }
-  .btn-danger:hover { background: var(--color-red); }
+  .btn-danger { color: var(--color-alert); box-shadow: inset 0 0 0 1.5px var(--color-alert); }
+  .btn-danger:hover { background: var(--color-red); color: white; }
   #alerts[aria-pressed="true"] { background: var(--color-navy); color: white; box-shadow: none; }
 
   .legend { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.75rem; font: 600 1.25rem/1.2 var(--font-sans); letter-spacing: 0; }
@@ -436,14 +462,14 @@ import { barbearia } from "../barbearia";
     display: grid;
     place-items: center;
     min-height: 3.25rem;
-    background: white;
+    background: var(--color-card);
     border-radius: 4px;
     font-weight: 600;
     cursor: pointer;
     transition: background 0.15s, color 0.15s;
   }
   .pills input { position: absolute; opacity: 0; pointer-events: none; }
-  .pills label:has(:checked) { background: var(--color-ink); color: white; }
+  .pills label:has(:checked) { background: var(--color-ink); color: var(--color-on-ink); }
   .pills label:has(:focus-visible) { outline: 3px solid var(--color-red); outline-offset: 3px; }
   #services-options .check { justify-content: space-between; min-height: 3.75rem; border-top: 1px solid var(--color-line); }
   #services-options .check span { flex: 1; }

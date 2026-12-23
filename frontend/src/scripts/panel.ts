@@ -3,16 +3,22 @@ import { api, ApiError, clearToken, saveToken } from "./api";
 import { loadHours } from "./hours";
 import "./install";
 import { loadReminders } from "./reminders";
+import { themeOptions } from "./theme";
 import { loadDone, loadServices, services } from "./services";
 import { $, fail, hideNotice, openTab, say, show } from "./ui";
 import { load, week } from "./week";
 
 const loginError = $("login-error");
 
+async function loadAccount() {
+  const { username } = await api<{ username: string }>("/auth/me");
+  for (const place of document.querySelectorAll("[data-username]")) place.textContent = username;
+}
+
 async function start() {
   try {
     await load(); // sozinha: sem login, para por aqui
-    await Promise.all([loadServices(), loadHours(), loadReminders(), loadAlerts()]);
+    await Promise.all([loadServices(), loadHours(), loadReminders(), loadAlerts(), loadAccount()]);
     show(true);
     if (!services.length) {
       openTab("services");
@@ -41,12 +47,15 @@ $<HTMLFormElement>("login-form").addEventListener("submit", async (event) => {
     saveToken(access_token);
     form.reset();
     await start();
+    if (services.length) say(`Você entrou como ${credentials.get("username")!.trim()}.`);
   } catch (error) {
     loginError.textContent = (error as Error).message;
     loginError.hidden = false;
   }
 });
-$("logout").addEventListener("click", async () => {
+$("logout").addEventListener("click", () => $<HTMLDialogElement>("logout-sheet").showModal());
+$("logout-sure").addEventListener("click", async () => {
+  $<HTMLDialogElement>("logout-sheet").close();
   await turnOff().catch(() => {});
   clearToken();
   openTab("agenda");
@@ -60,6 +69,8 @@ for (const tab of document.querySelectorAll<HTMLElement>("[data-tab]")) {
     if (tab.dataset.tab === "services") loadDone().catch(fail);
   });
 }
+
+themeOptions($("theme"));
 
 // Reserva nova aparece sozinha, menos com uma janela aberta, para não mexer no que a pessoa está lendo.
 const refresh = () => {
