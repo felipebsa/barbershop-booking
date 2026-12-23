@@ -211,7 +211,7 @@ function dayColumn(day: Day, today: string) {
   column.toggleAttribute("data-active", day.day === activeDay);
   column.setAttribute("aria-label", longDay(day.day));
 
-  const title = el("h2", day.day === today ? "text-red" : "");
+  const title = el("h2", day.day === today ? "text-alert" : "");
   title.append(el("span", "long", dayTitle(day.day)), el("span", "short", `${capital(weekdayShort(day.day))} ${dayNumber(day.day)}`));
   const counts = [booked.length && `${booked.length} ${booked.length === 1 ? "marcado" : "marcados"}`, free && `${free} ${free === 1 ? "livre" : "livres"}`, total && money(total)];
   const head = el("div", "day-head", title);

@@ -8,10 +8,37 @@
   --color-line: #c2c9c8;
   --color-red: #c9252c;
   --color-navy: #1b3f86;
+  --color-night: #0c0e12; /* topo e rodapé: escuros nos dois modos */
+  --color-on-ink: #ffffff; /* texto por cima de ink */
+  --color-card: #ffffff;
+  --color-alert: #c2222a; /* vermelho para texto */
+  --color-good: #0b7d73; /* verde para texto e símbolo */
+  --color-edge: #0c0e12; /* borda dos campos */
+  --color-stripe-a: #dfe3e3;
+  --color-stripe-b: #cdd4d4;
   --font-display: "Special Gothic Expanded One", sans-serif;
   --font-sans: "Special Gothic Variable", sans-serif;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* Modo escuro: só trocam as cores. O atributo vem de public/tema.js. */
+html[data-theme="dark"] {
+  --color-paper: #14171b;
+  --color-sheet: #1b1f24;
+  --color-ink: #eef1f0;
+  --color-mute: #a4acb1;
+  --color-line: #3a4148;
+  --color-navy: #2a539f;
+  --color-on-ink: #0c0e12;
+  --color-card: #252a30;
+  --color-alert: #ff8580;
+  --color-good: #4fc3b6;
+  --color-edge: #7b858c;
+  --color-stripe-a: #252a30;
+  --color-stripe-b: #30363d;
+  color-scheme: dark;
+}
+.bg-night { --color-alert: #ff8580; }
 
 @layer base {
   html {
@@ -52,42 +79,43 @@
     min-height: 3.25rem;
     padding: 0 1.5rem;
     background: var(--color-ink);
-    color: white;
+    color: var(--color-on-ink);
     font-weight: 600;
     border-radius: 4px;
     transition: background 0.2s, transform 0.2s var(--ease-out);
   }
-  .btn:hover { background: var(--color-red); }
+  .btn:hover { background: var(--color-red); color: white; }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { background: var(--color-mute); }
-  .btn.done { background: #0b7d73; }
+  .btn.done { background: #0b7d73; color: white; }
   /* data-payment vem de /api/config. Antes disso os dois textos ficam ocultos, sem piscar o errado. */
   html:not([data-payment]) [data-when] { visibility: hidden; }
   html:not([data-payment]) [data-when="none"],
   html[data-payment="none"] [data-when="pix"],
   html[data-payment="pix"] [data-when="none"] { display: none !important; }
 
-  .btn-pix { background: #0b7d73; }
+  .btn-pix { background: #0b7d73; color: white; }
   .btn-pix:hover { background: #075e57; }
-  .btn-whatsapp { background: #0f7a3e; }
+  .btn-whatsapp { background: #0f7a3e; color: white; }
   .btn-whatsapp:hover { background: #0a5c2e; }
-  .btn-red { background: var(--color-red); }
-  .btn-red:hover { background: white; color: var(--color-ink); }
+  .btn-red { background: var(--color-red); color: white; }
+  .btn-red:hover { background: white; color: var(--color-night); }
   .btn-line {
     background: transparent;
     color: var(--color-ink);
     box-shadow: inset 0 0 0 1.5px var(--color-ink);
   }
-  .btn-line:hover { background: var(--color-ink); color: white; }
+  .btn-line:hover { background: var(--color-ink); color: var(--color-on-ink); }
   .btn-line:disabled { background: transparent; color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
   .link { text-decoration: underline; text-underline-offset: 0.25em; text-decoration-thickness: 1.5px; }
-  .link:hover { color: var(--color-red); }
+  .link:hover { color: var(--color-alert); }
+  html[data-theme="dark"] .theme-moon, html:not([data-theme="dark"]) .theme-sun { display: none; }
   .field {
     width: 100%;
     min-height: 3.25rem;
     padding: 0 1rem;
-    background: white;
-    border: 1.5px solid var(--color-ink);
+    background: var(--color-card);
+    border: 1.5px solid var(--color-edge);
     border-radius: 4px;
     caret-color: var(--color-red);
   }
@@ -116,7 +144,7 @@
   .slot {
     min-height: 3rem;
     border-radius: 4px;
-    background: white;
+    background: var(--color-card);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     transition: background 0.15s, color 0.15s, transform 0.15s;
@@ -147,7 +175,7 @@
     width: 1.875rem;
     height: 1.875rem;
     background: var(--color-ink);
-    color: white;
+    color: var(--color-on-ink);
     font-weight: 700;
     border-radius: 50%;
   }
@@ -189,7 +217,7 @@
     transform: translateY(100%);
   }
   .sheet[open] { transform: none; }
-  .sheet::backdrop { background: rgb(12 14 18 / 0.55); }
+  .sheet::backdrop { background: rgb(5 6 8 / 0.6); }
   @starting-style { .sheet[open] { transform: translateY(100%); } }
   @media (width >= 56rem) {
     .sheet {

@@ -16,7 +16,7 @@ export async function api<T = void>(path: string, method = "GET", body?: unknown
   const isForm = body instanceof URLSearchParams;
   if (body && !isForm) headers["Content-Type"] = "application/json";
   const token = localStorage.getItem(TOKEN);
-  if (token && path.startsWith("/admin")) headers.Authorization = `Bearer ${token}`;
+  if (token && (path.startsWith("/admin") || path === "/auth/me")) headers.Authorization = `Bearer ${token}`;
 
   let response: Response;
   try {

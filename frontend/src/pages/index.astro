@@ -24,14 +24,15 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 
 <Base title={`${b.nome}, barbearia em ${b.cidade}`} description={b.descricao}>
   <header
-    class="flex min-h-svh flex-col overflow-hidden bg-ink text-white"
+    class="flex min-h-svh flex-col overflow-hidden bg-night text-white"
     style={`--name: min(calc(106vw / ${longest}), ${rest ? 24 : 34}svh)`}
   >
     <nav class="flex items-center justify-between gap-6 px-5 pt-4 font-semibold md:px-10 md:pt-6">
-      <img src={b.logo} width="68" height="68" alt={`Logo ${b.nome}`} />
-      <div class="flex gap-6">
+      <a href="/" aria-label={`${b.nome}, início`}><img src={b.logo} width="68" height="68" alt="" /></a>
+      <div class="flex items-center gap-4 sm:gap-6">
         <a class="link with-icon py-3" href="#agenda"><Icon name="calendar-days" />Horários</a>
         {whatsapp && <a class="link with-icon py-3" href={whatsapp}><Icon name="whatsapp" />WhatsApp</a>}
+        <button id="theme" class="-mx-2 grid size-12 place-items-center" type="button"><Icon name="moon" class="theme-moon" /><Icon name="sun" class="theme-sun" /></button>
       </div>
     </nav>
 
@@ -62,17 +63,17 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
     <section id="agenda" class="px-5 pt-20 pb-24 md:px-10 md:pt-28">
       <div id="booked" class="appear mb-12 grid justify-items-start gap-4 bg-navy px-5 py-5 text-lg font-semibold text-white" hidden>
         <p id="booked-text" role="status"></p>
-        <button id="booked-cancel" class="btn min-h-12 bg-white text-ink" type="button"></button>
+        <button id="booked-cancel" class="btn min-h-12 bg-white text-night" type="button"></button>
       </div>
 
       <div class="grid gap-x-16 gap-y-8 md:grid-cols-[1fr_1.6fr]">
         <div>
           <h2 class="text-[clamp(2.25rem,5vw,4.5rem)]">Marque o seu</h2>
           <ol class="mt-6 grid gap-4 text-lg font-semibold">
-            <li class="with-icon"><Icon name="scissors" class="text-red" />Escolha o serviço</li>
-            <li class="with-icon"><Icon name="calendar-check" class="text-red" />Toque em um horário livre</li>
-            <li class="with-icon" data-when="pix"><Icon name="pix" class="text-[#0b7d73]" />Pague no Pix e está marcado</li>
-            <li class="with-icon" data-when="none"><Icon name="user-round" class="text-red" />Diga o seu nome e está marcado</li>
+            <li class="with-icon"><Icon name="scissors" class="text-alert" />Escolha o serviço</li>
+            <li class="with-icon"><Icon name="calendar-check" class="text-alert" />Toque em um horário livre</li>
+            <li class="with-icon" data-when="pix"><Icon name="pix" class="text-good" />Pague no Pix e está marcado</li>
+            <li class="with-icon" data-when="none"><Icon name="user-round" class="text-alert" />Diga o seu nome e está marcado</li>
           </ol>
         </div>
         <fieldset>
@@ -96,7 +97,7 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
           </div>
         </div>
         <p class="mb-5 flex gap-6" aria-hidden="true">
-          <span class="with-icon"><span class="size-5 rounded-xs bg-white"></span>livre</span>
+          <span class="with-icon"><span class="size-5 rounded-xs bg-card"></span>livre</span>
           <span class="with-icon text-mute"><span class="line-through">00:00</span>ocupado</span>
         </p>
         <div id="day-tabs" class="mb-5 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
@@ -129,7 +130,7 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
     )}
   </main>
 
-  <footer id="contato" class="bg-ink px-5 py-14 text-white md:px-10 md:py-20">
+  <footer id="contato" class="bg-night px-5 py-14 text-white md:px-10 md:py-20">
     <div class="grid gap-10 md:grid-cols-[1fr_auto]">
       <div>
         <p class="font-display text-4xl leading-none md:text-6xl">{b.nome}</p>
@@ -223,7 +224,7 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
         {whatsapp && <a class="btn btn-whatsapp" href={whatsapp} target="_blank" rel="noopener"><Icon name="whatsapp" />Falar no WhatsApp</a>}
       </div>
       <p id="checkout-message" data-step="expired canceled refunded refund_pending" class="text-lg"></p>
-      <p id="checkout-error" class="font-semibold text-red" role="alert" hidden></p>
+      <p id="checkout-error" class="font-semibold text-alert" role="alert" hidden></p>
 
       <button id="checkout-close" class="link with-icon mt-auto self-start py-3 font-semibold" type="button"></button>
     </div>
@@ -233,5 +234,7 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 <script>
   import { startPole } from "../scripts/pole";
   import "../scripts/agenda";
+  import { themeButton } from "../scripts/theme";
   startPole(document.getElementById("pole") as HTMLCanvasElement);
+  themeButton(document.getElementById("theme")!);
 </script>

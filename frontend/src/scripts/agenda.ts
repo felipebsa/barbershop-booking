@@ -46,7 +46,7 @@ function renderServices() {
       const label = document.createElement("label");
       label.className =
         "group grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-4 border-t-[1.5px] border-ink py-4 " +
-        "transition-colors has-checked:text-red has-focus-visible:outline-3 has-focus-visible:outline-red sm:py-5";
+        "transition-colors has-checked:text-alert has-focus-visible:outline-3 has-focus-visible:outline-red sm:py-5";
       const input = document.createElement("input");
       Object.assign(input, { type: "radio", name: "service", className: "sr-only", checked: index === 0 });
       input.addEventListener("change", () => {
@@ -61,7 +61,7 @@ function renderServices() {
       price.className = "num text-xl font-semibold sm:text-2xl";
       price.textContent = money(item.price_cents);
       const detail = document.createElement("span");
-      detail.className = "col-start-2 text-mute group-has-checked:text-red";
+      detail.className = "col-start-2 text-mute group-has-checked:text-alert";
       detail.textContent = minutes(item.slots * config.slot_minutes);
       const choice = document.createElement("span");
       choice.className = "choice row-span-2 self-center";
@@ -98,7 +98,7 @@ function renderWeek() {
       const count = free(day);
       tab.type = "button";
       tab.className =
-        "flex min-h-16 flex-col items-center justify-center rounded-sm leading-tight aria-pressed:bg-ink aria-pressed:text-white " +
+        "flex min-h-16 flex-col items-center justify-center rounded-sm leading-tight aria-pressed:bg-ink aria-pressed:text-on-ink " +
         (count ? "" : "text-mute");
       tab.setAttribute("aria-pressed", String(day === activeDay));
       tab.setAttribute("aria-label", `${longDay(day)}, ${count} livres`);
@@ -122,7 +122,7 @@ function renderWeek() {
       const title = document.createElement("h3");
       title.className = "mb-3 hidden border-t-[1.5px] border-ink pt-3 font-sans! text-base! tracking-normal! min-[56rem]:block";
       title.innerHTML = `<span class="block font-normal">${weekdayShort(day)}</span><span class="num block pt-1 font-display text-3xl">${dayNumber(day)}</span>`;
-      if (day === week.today) title.classList.add("text-red");
+      if (day === week.today) title.classList.add("text-alert");
       const list = document.createElement("div");
       list.className = "day-slots";
       const slots = open.filter((slot) => dayOf(slot.start) === day);
