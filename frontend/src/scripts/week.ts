@@ -91,7 +91,7 @@ export function warnOutside(outside: Outside[]) {
   $("warn").hidden = !outside.length;
   if (!outside.length) return;
   $("warn-text").textContent =
-    outside.length === 1 ? "Um cliente já tinha marcado. Avise ou mude o horário dele:" : `${outside.length} clientes já tinham marcado. Avise ou mude o horário deles:`;
+    outside.length === 1 ? "Um cliente já tinha marcado. Avise ou mude o horário:" : `${outside.length} clientes já tinham marcado. Avise ou mude os horários:`;
   $("warn-list").replaceChildren(
     ...outside.map((o) => {
       const when = `${longDay(dayOf(o.start))}, às ${timeOf(o.start)}`;
