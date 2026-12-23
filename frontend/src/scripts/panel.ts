@@ -64,7 +64,8 @@ for (const tab of document.querySelectorAll<HTMLElement>("[data-tab]")) {
 // Reserva nova aparece sozinha, menos com uma janela aberta, para não mexer no que a pessoa está lendo.
 const refresh = () => {
   if (document.hidden || $("panel").hidden || document.querySelector("dialog[open]")) return;
-  load(week.week).catch(() => {});
+  // Sem internet, tenta de novo na próxima. Se o login venceu, avisa: a agenda na tela estaria parada.
+  load(week.week).catch((error) => error.status === 401 && fail(error));
   loadReminders().catch(() => {});
 };
 setInterval(refresh, 15_000);

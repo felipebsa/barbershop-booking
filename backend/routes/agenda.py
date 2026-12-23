@@ -1,5 +1,5 @@
 """A semana do dono: quem vem, horários avulsos e reservas feitas por ele."""
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select, update
@@ -22,13 +22,13 @@ from schemas.reservation import (
     SchemaMove,
     SchemaOwnerBooking,
 )
-from schemas.schedule import SchemaHours, SchemaSlot
+from schemas.schedule import Day, SchemaHours, SchemaSlot
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_user)])
 
 
 @router.get("/week")
-def week(start: date | None = None, db: Session = Depends(get_db)):
+def week(start: Day | None = None, db: Session = Depends(get_db)):
     start = start or local(now()).date()
     begin, end = week_bounds(start)
     rows = db.execute(

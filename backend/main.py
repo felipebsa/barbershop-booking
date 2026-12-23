@@ -21,6 +21,7 @@ from routes.device import router as device_router
 from routes.reminder import router as reminder_router
 from routes.schedule import router as schedule_router
 from routes.service import router as service_router
+from security import Protection
 
 logging.basicConfig(level=logging.INFO)
 STATIC = Path(__file__).resolve().parent / "static"  # site pronto do Astro
@@ -63,6 +64,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Agenda da barbearia", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(Protection)
 
 
 @app.exception_handler(BookingError)

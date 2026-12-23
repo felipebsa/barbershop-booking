@@ -4,6 +4,10 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
+# Bem folgado para a agenda, e longe dos extremos em que a conta de datas estoura.
+Day = Annotated[date, Field(ge=date(2020, 1, 1), le=date(2100, 1, 1))]
+
+
 class SchemaHours(BaseModel):
     opens: time
     closes: time
@@ -24,8 +28,8 @@ class SchemaSchedule(BaseModel):
 
 
 class SchemaDayOff(BaseModel):
-    start_date: date
-    end_date: date
+    start_date: Day
+    end_date: Day
 
     @model_validator(mode="after")
     def check_order(self) -> Self:
