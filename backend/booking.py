@@ -100,37 +100,25 @@ def hold(db: Session, service_id: int, start: datetime, client_hash: str) -> Res
 
 
 def book_by_owner(
-    db: Session, service_id: int, start: datetime, nickname: str, weeks: int, phone: str | None = None
-) -> list[datetime]:
-    """Marca sem Pix quem combinou no WhatsApp. Com `weeks` > 1, repete no mesmo dia e hora.
-
-    Devolve as datas que não deram certo, por estarem fechadas ou ocupadas.
-    """
+    db: Session, service_id: int, start: datetime, nickname: str, phone: str | None = None
+) -> Reservation:
+    """Marca sem Pix quem combinou no WhatsApp ou chegou na hora."""
     release_abandoned_holds(db)
     service = db.get(Service, service_id)
     if not service:
         raise BookingError("Serviço não encontrado.", 404)
-    failed = []
-    for offset in range(weeks):
-        # Soma no relógio local, para o horário não andar se voltar o horário de verão.
-        moment = start.astimezone(settings.tz) + timedelta(weeks=offset)
-        slots = lock_free_slots(db, moment, service.slots)
-        if slots:
-            _attach(
-                db,
-                slots,
-                status=Status.CONFIRMED,
-                nickname=nickname,
-                phone=phone,
-                service_name=service.name,
-                price_cents=service.price_cents,
-            )
-        else:
-            db.rollback()
-            failed.append(moment)
-    if len(failed) == weeks:
+    slots = lock_free_slots(db, start, service.slots)
+    if not slots:
         raise BookingError("Não há horários livres seguidos suficientes para esse serviço.")
-    return failed
+    return _attach(
+        db,
+        slots,
+        status=Status.CONFIRMED,
+        nickname=nickname,
+        phone=phone,
+        service_name=service.name,
+        price_cents=service.price_cents,
+    )
 
 
 def move_by_owner(db: Session, code: str, start: datetime) -> Reservation:
@@ -140,13 +128,14 @@ def move_by_owner(db: Session, code: str, start: datetime) -> Reservation:
         raise BookingError("Só dá para remarcar uma reserva confirmada.")
     count = db.scalar(select(func.count()).where(Slot.reservation_id == reservation.id))
     # Solta antes, para poder andar só um horário para a frente ou para trás.
-    _release_slots(db, reservation)
+    release_slots(db, reservation)
     slots = lock_free_slots(db, start, max(count, 1))
     if not slots:
         db.rollback()
         raise BookingError("O novo horário não está livre ou não tem tempo suficiente.")
     for slot in slots:
         slot.reservation_id = reservation.id
+    reservation.reminded_at = None  # mudou: o lembrete antigo ficou errado
     reservation.start_at = slots[0].start_at
     reservation.end_at = slots[-1].end_at
     db.commit()
@@ -163,7 +152,47 @@ def mark_attendance(db: Session, code: str, came: bool) -> None:
     db.commit()
 
 
-def _attach(db: Session, slots: list[Slot], **fields) -> Reservation:
+def change_services(db: Session, code: str, service_ids: list[int]) -> bool:
+    """O cliente fez outra coisa na hora, como somar a barba ao corte. O que já foi pago continua valendo como parte do preço.
+
+    Ocupa ou solta horários conforme o serviço mais longo. Devolve False se ele pede mais tempo e o
+    horário seguinte não está livre: a troca vale do mesmo jeito, só o tempo fica apertado.
+    """
+    reservation = get_locked(db, code)
+    if reservation.status != Status.CONFIRMED:
+        raise BookingError("Só dá para trocar o serviço de uma reserva confirmada.")
+    services = db.scalars(
+        select(Service).where(Service.id.in_(service_ids)).order_by(Service.price_cents.desc(), Service.id)
+    ).all()
+    if len(services) != len(set(service_ids)):
+        raise BookingError("Serviço não encontrado.", 404)
+    reservation.services = [service.name for service in services]
+    reservation.service_name = " + ".join(reservation.services)
+    reservation.price_cents = sum(service.price_cents for service in services)
+    slots = max(service.slots for service in services)
+
+    taken = db.scalars(
+        select(Slot).where(Slot.reservation_id == reservation.id).order_by(Slot.start_at).with_for_update()
+    ).all()
+    missing = slots - len(taken)
+    fits = True
+    if taken and missing > 0:
+        extra = lock_free_slots(db, reservation.end_at, missing)
+        fits = bool(extra)
+        for slot in extra or []:
+            slot.reservation_id = reservation.id
+            reservation.end_at = slot.end_at
+    elif taken and missing < 0:
+        for slot in taken[slots:]:
+            slot.reservation_id = None
+        reservation.end_at = taken[slots - 1].end_at
+    db.commit()
+    schedule.sync(db)
+    return fits
+
+
+def attach(db: Session, slots: list[Slot], **fields) -> Reservation:
+    """Cria a reserva nos horários já bloqueados. Quem chama grava."""
     reservation = Reservation(
         code=secrets.token_urlsafe(18),
         start_at=slots[0].start_at,
@@ -175,6 +204,11 @@ def _attach(db: Session, slots: list[Slot], **fields) -> Reservation:
     db.flush()
     for slot in slots:
         slot.reservation_id = reservation.id
+    return reservation
+
+
+def _attach(db: Session, slots: list[Slot], **fields) -> Reservation:
+    reservation = attach(db, slots, **fields)
     db.commit()
     return reservation
 
@@ -266,7 +300,7 @@ def cancel_by_owner(db: Session, code: str, refund: bool) -> Reservation:
     reservation = get_locked(db, code)
     if reservation.status != Status.CONFIRMED:
         raise BookingError("Só dá para cancelar uma reserva confirmada.")
-    _release_slots(db, reservation)
+    release_slots(db, reservation)
     if reservation.paid_at and refund:
         _refund(reservation)
     else:
@@ -305,7 +339,7 @@ def settle(db: Session, reservation: Reservation) -> None:
             reservation.status == Status.AWAITING_PIX
             and reservation.expires_at + CANCEL_RETRY <= now()
         ):
-            _release_slots(db, reservation)
+            release_slots(db, reservation)
             reservation.status = Status.EXPIRED
         db.commit()
         schedule.sync(db)
@@ -314,9 +348,10 @@ def settle(db: Session, reservation: Reservation) -> None:
     if charge.status == "paid":
         reservation.charge_open = False
         reservation.paid_at = now()
+        reservation.paid_cents = charge.amount_cents
         if charge.amount_cents != reservation.price_cents:
             log.error("Valor divergente na cobrança %s", charge.id)
-            _release_slots(db, reservation)
+            release_slots(db, reservation)
             _refund(reservation)
         elif reservation.status == Status.AWAITING_PIX:
             reservation.status = Status.CONFIRMED
@@ -324,11 +359,11 @@ def settle(db: Session, reservation: Reservation) -> None:
             _confirm_late(db, reservation)
     elif charge.status == "refunded":
         reservation.charge_open = False
-        _release_slots(db, reservation)
+        release_slots(db, reservation)
         reservation.status = Status.REFUNDED
     elif charge.status == "closed":
         reservation.charge_open = False
-        _release_slots(db, reservation)
+        release_slots(db, reservation)
         reservation.status = Status.EXPIRED
     elif reservation.created_at + CHARGE_LIFETIME <= now():
         reservation.charge_open = False
@@ -366,7 +401,7 @@ def _refund(reservation: Reservation) -> None:
         log.error("Devolução pendente da cobrança %s: %s", reservation.charge_id, error)
 
 
-def _release_slots(db: Session, reservation: Reservation) -> None:
+def release_slots(db: Session, reservation: Reservation) -> None:
     db.execute(
         update(Slot).where(Slot.reservation_id == reservation.id).values(reservation_id=None)
     )

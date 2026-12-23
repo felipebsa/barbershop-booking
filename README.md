@@ -30,17 +30,24 @@ Tests: run `pytest` inside `backend`.
 ## First steps in the dashboard
 
 1. **Serviços** (services): name, price and how many slots in a row each one takes.
-2. **Horários** (hours): the schedule comes ready (Monday to Saturday, 8am to 8pm, every 45 minutes, with lunch). Change days, hours, lunch, interval (30 min, 45 min or 1 hour), days off and how many weeks customers see (1 to 4).
-3. **Agenda > Abrir e fechar** (open and close): one-off exceptions.
-4. Regular customer: tap a free slot and choose to repeat it weekly.
+2. **Ajustes** (settings): the usual week comes ready (Monday to Saturday, 8am to 8pm, every 45 minutes, with lunch). Change the hours and break of each weekday, the interval (30 min, 45 min or 1 hour), days off and vacations, and how many weeks customers see (1 to 4).
+3. **Agenda > Ajustar dia** (adjust day): changes a single date. Take it off, work different hours or open one more slot. It can be undone.
+4. Regular customer: tap a free slot and choose every week or every 2 weeks under **Repetir**. The bookings go on until the owner stops them.
+5. **Colocar na tela do celular** (add to home screen): the dashboard becomes an icon and opens like an app.
 
 Shop name, WhatsApp, address, photos and the cancellation rules are in `frontend/src/barbearia.ts`.
 
 **Serviços** also counts the services done. A booking is counted once its time is over; tap it and choose **Não veio** for a no-show, or tap a past free slot to record a walk-in.
 
+If the customer decides to add something on the spot, tap the booking and **Adicionar serviço** (add service). Prices add up and the dashboard shows what is left to charge at the shop. The site does not charge again.
+
+## Reminders
+
+The day before, the Agenda shows **Lembrar clientes de amanhã** (remind tomorrow's customers). Each name opens the owner's WhatsApp with the message ready, at no cost. At 6pm, owners who turned alerts on get a notification about it.
+
 ## How the schedule is built
 
-The settings become slots for the next 13 weeks, and the server checks this every minute. Changing the settings only replaces free slots: existing bookings stay, and the dashboard lists the ones left outside the new hours. Slots opened or closed by hand are kept too, except on days marked as off. The rules are in `backend/schedule.py`.
+The settings become slots for the next 13 weeks, and the server checks this every minute. Changing the settings only replaces free slots: existing bookings stay, and the dashboard lists the ones left outside the new hours. Slots opened or closed by hand are kept too, except on days marked as off or given different hours. A day off wins over the hours of a single date, which win over the usual week. The rules are in `backend/schedule.py`.
 
 ## Backend layout
 
@@ -49,8 +56,9 @@ The settings become slots for the next 13 weeks, and the server checks this ever
 | `models/`, `schemas/`, `routes/` | Tables, data formats and routes, one file per subject |
 | `booking.py` | Booking rules |
 | `schedule.py` | Settings turned into slots |
+| `regulars.py` | Regular customers |
 | `pix.py` | Simulated Pix and Mercado Pago |
-| `alerts.py` | New booking alerts |
+| `alerts.py` | New booking and reminder alerts |
 | `backup.py` | Database copy and restore |
 
 ## New booking alerts

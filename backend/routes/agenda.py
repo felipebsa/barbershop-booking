@@ -7,14 +7,22 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 import booking
+import regulars
 from database import get_db
+from models.regular import Regular
 from models.reservation import Reservation, Status
-from models.schedule import DayOff
+from models.schedule import DayHours, DayOff
 from models.slot import Kind, Slot
 from routes.auth import get_current_user
-from schedule import get_schedule, local, monday, now, sync, week_bounds
-from schemas.reservation import SchemaAttendance, SchemaCancel, SchemaMove, SchemaOwnerBooking
-from schemas.schedule import SchemaDayOffResponse, SchemaSlot
+from schedule import get_schedule, hours_between, local, monday, now, sync, today, week_bounds
+from schemas.reservation import (
+    SchemaAttendance,
+    SchemaCancel,
+    SchemaChangeServices,
+    SchemaMove,
+    SchemaOwnerBooking,
+)
+from schemas.schedule import SchemaHours, SchemaSlot
 
 router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_user)])
 
@@ -30,9 +38,10 @@ def week(start: date | None = None, db: Session = Depends(get_db)):
         .order_by(Slot.start_at)
     ).all()
     first = monday(start)
+    last = first + timedelta(days=6)
     days_off = db.scalars(
-        select(DayOff).where(DayOff.start_date <= first + timedelta(days=6), DayOff.end_date >= first)
-    )
+        select(DayOff).where(DayOff.start_date <= last, DayOff.end_date >= first)
+    ).all()
     refunds = db.scalars(select(Reservation).where(Reservation.status == Status.REFUND_PENDING))
     return {
         "week": first,
@@ -50,17 +59,29 @@ def week(start: date | None = None, db: Session = Depends(get_db)):
                     "nickname": r.nickname,
                     "phone": r.phone,
                     "service_name": r.service_name,
+                    "services": r.services,
                     "price_cents": r.price_cents,
                     "start": local(r.start_at),
                     "end": local(r.end_at),
                     "paid": r.paid_at is not None,
+                    "due_cents": r.price_cents - r.paid_cents,  # negativo: troco para o cliente
+                    "regular_id": r.regular_id,
                 },
             }
             for slot, r in rows
         ],
-        "days_off": [SchemaDayOffResponse.model_validate(d) for d in days_off],
+        "days": [
+            {
+                "day": day,
+                "mode": "off" if any(d.start_date <= day <= d.end_date for d in days_off)
+                else "hours" if isinstance(hours, DayHours)
+                else "usual",
+                "hours": hours and SchemaHours.model_validate(hours),
+            }
+            for day, hours in hours_between(db, first, last).items()
+        ],
         "refunds_pending": [
-            {"nickname": r.nickname, "price_cents": r.price_cents, "start": local(r.start_at)}
+            {"nickname": r.nickname, "price_cents": r.paid_cents, "start": local(r.start_at)}
             for r in refunds
         ],
     }
@@ -103,13 +124,45 @@ def close_slot(db: Session, data: SchemaSlot) -> None:
 
 @router.post("/reservations")
 def book(data: SchemaOwnerBooking, db: Session = Depends(get_db)):
-    failed = booking.book_by_owner(db, data.service_id, data.start, data.nickname, data.weeks, data.phone)
-    return {"failed": failed}
+    """Marca à mão. Repetindo, devolve as datas que ficaram sem vaga."""
+    if data.every_weeks:
+        failed = regulars.add(
+            db, data.service_id, data.start, data.nickname, data.phone, data.every_weeks
+        )
+        return {"failed": failed}
+    booking.book_by_owner(db, data.service_id, data.start, data.nickname, data.phone)
+    return {"failed": []}
+
+
+@router.get("/regulars")
+def list_regulars(db: Session = Depends(get_db)):
+    rows = db.scalars(select(Regular).order_by(Regular.nickname))
+    return [
+        {
+            "id": r.id,
+            "nickname": r.nickname,
+            "weekday": r.next_day.weekday(),
+            "starts": r.starts,
+            "every_weeks": r.every_weeks,
+            "skipped": [d for d in r.skipped if d >= today()],
+        }
+        for r in rows
+    ]
+
+
+@router.delete("/regulars/{regular_id}", status_code=204)
+def stop_regular(regular_id: int, db: Session = Depends(get_db)) -> None:
+    regulars.stop(db, regular_id)
 
 
 @router.post("/reservations/{code}/move", status_code=204)
 def move(code: str, data: SchemaMove, db: Session = Depends(get_db)) -> None:
     booking.move_by_owner(db, code, data.start)
+
+
+@router.post("/reservations/{code}/services")
+def change_services(code: str, data: SchemaChangeServices, db: Session = Depends(get_db)):
+    return {"fits": booking.change_services(db, code, data.service_ids)}
 
 
 @router.post("/reservations/{code}/cancel")

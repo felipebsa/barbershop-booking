@@ -1,96 +1,114 @@
-// Aba Horários: os ajustes que montam a agenda sozinhos.
+// Aba Ajustes: a semana normal, folgas e clientes fixos.
 import { api } from "./api";
-import { longDay } from "./format";
+import { hoursFields, hoursLabel, type Hours } from "./day-hours";
+import { longDay, shortDate } from "./format";
+import { $, button, el, fail, onSecondTap, say } from "./ui";
+import { type Outside, reload, warnOutside } from "./week";
 import { setLabel } from "./icons";
-import { fail, type Outside, reloadWeek, say, warnOutside } from "./panel";
 
-interface WorkDay {
+interface WorkDay extends Hours {
   weekday: number;
   works: boolean;
-  opens: string;
-  closes: string;
 }
 interface Schedule {
   slot_minutes: number;
   weeks_visible: number;
-  lunch_start: string | null;
-  lunch_end: string | null;
   days: WorkDay[];
   days_off: { id: number; start_date: string; end_date: string }[];
 }
+interface Regular {
+  id: number;
+  nickname: string;
+  weekday: number;
+  starts: string;
+  every_weeks: number;
+  skipped: string[];
+}
 
 const DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const form = $<HTMLFormElement>("hours-form");
 const offForm = $<HTMLFormElement>("off-form");
-const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const changed = (value: boolean) => ($("hours-save").hidden = !value);
 
-$("work-days").innerHTML = DAYS.map(
-  (day, index) => `
-    <div class="rule-row">
-      <label class="flex min-h-12 cursor-pointer items-center gap-3 font-semibold"><input class="size-5" type="checkbox" name="works-${index}" />${day}</label>
-      <div class="times">
-        <input class="field" type="time" name="opens-${index}" aria-label="${day}, começo" />
-        <span>às</span>
-        <input class="field" type="time" name="closes-${index}" aria-label="${day}, fim" />
-      </div>
-      <p class="count num"></p>
-    </div>`,
-).join("");
-
-/** A mesma conta do servidor, para mostrar quantos clientes cabem antes de salvar. */
-function countSlots(opens: string, closes: string) {
-  const step = Number(new FormData(form).get("slot_minutes"));
-  const lunch = field("has_lunch").checked && field("lunch_start").value && field("lunch_end").value;
-  const from = lunch ? toMinutes(field("lunch_start").value) : 0;
-  const to = lunch ? toMinutes(field("lunch_end").value) : 0;
-  let count = 0;
-  let cursor = toMinutes(opens);
-  while (step && cursor + step <= toMinutes(closes)) {
-    if (cursor < to && cursor + step > from) {
-      cursor = to;
-    } else {
-      count++;
-      cursor += step;
-    }
-  }
-  return count;
-}
-
-function refresh() {
-  document.querySelectorAll("#work-days .rule-row").forEach((row, index) => {
-    const works = field(`works-${index}`).checked;
-    row.toggleAttribute("data-off", !works);
-    const opens = field(`opens-${index}`);
-    const closes = field(`closes-${index}`);
-    opens.required = closes.required = works;
-    const count = opens.value && closes.value ? countSlots(opens.value, closes.value) : 0;
-    const text = row.querySelector(".count")!;
-    text.textContent = count ? `${count} ${count === 1 ? "horário" : "horários"}` : "Não cabe nenhum horário";
-    text.classList.toggle("bad", !count);
+/** Uma linha por dia. Os campos só aparecem quando o dono quer mudar. */
+const rows = DAYS.map((name) => {
+  const works = el("input");
+  works.type = "checkbox";
+  const summary = el("small");
+  const label = el("span", "", name, summary);
+  const box = el("div");
+  const fields = hoursFields(box, name);
+  const edit = button("link px-2 py-3 font-semibold", "Mudar", "clock", () => {
+    box.hidden = !box.hidden;
+    edit.setAttribute("aria-expanded", String(!box.hidden));
   });
-  const lunch = field("has_lunch").checked;
-  $("lunch-times").hidden = !lunch;
-  field("lunch_start").required = field("lunch_end").required = lunch;
-}
-form.addEventListener("input", refresh);
+  edit.classList.add("with-icon");
+  edit.setAttribute("aria-label", `Mudar horário de ${name}`);
+  const everyDay = button("link with-icon justify-self-start py-2 font-semibold", "Usar este horário em todos os dias", "copy", () => {
+    const hours = fields.get();
+    rows.forEach((row) => row.works.checked && row.fields.set(hours));
+    rows.forEach((row) => row.refresh());
+    changed(true);
+  });
+  box.append(everyDay);
+  box.hidden = true;
+  const refresh = () => {
+    summary.textContent = works.checked ? hoursLabel(fields.get()) : "Não atendo";
+    edit.hidden = !works.checked;
+    if (!works.checked) box.hidden = true;
+  };
+  const row = el("div", "row", el("label", "check", works, label), edit, box);
+  $("work-days").append(row);
+  return { name, works, fields, refresh };
+});
+form.addEventListener("input", () => {
+  rows.forEach((row) => row.refresh());
+  changed(true);
+});
 
 export async function loadHours() {
   const data = await api<Schedule>("/admin/schedule");
   for (const day of data.days) {
-    field(`works-${day.weekday}`).checked = day.works;
-    field(`opens-${day.weekday}`).value = day.opens.slice(0, 5);
-    field(`closes-${day.weekday}`).value = day.closes.slice(0, 5);
+    const row = rows[day.weekday];
+    row.works.checked = day.works;
+    row.fields.set(day);
+    row.refresh();
   }
-  field("has_lunch").checked = !!data.lunch_start;
-  field("lunch_start").value = data.lunch_start?.slice(0, 5) ?? "12:00";
-  field("lunch_end").value = data.lunch_end?.slice(0, 5) ?? "13:00";
   form.querySelector<HTMLInputElement>(`[name="slot_minutes"][value="${data.slot_minutes}"]`)!.checked = true;
   form.querySelector<HTMLInputElement>(`[name="weeks_visible"][value="${data.weeks_visible}"]`)!.checked = true;
-  refresh();
+  changed(false);
   renderDaysOff(data.days_off);
+  await reloadRegulars();
 }
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const empty = rows.find((row) => row.works.checked && !row.fields.filled());
+  if (empty) return say(`${empty.name}: preencha todos os horários.`, { failed: true });
+  const data = new FormData(form);
+  const save = form.querySelector<HTMLButtonElement>("#hours-save button")!;
+  save.disabled = true;
+  try {
+    const outside = await api<Outside[]>("/admin/schedule", "PUT", {
+      slot_minutes: Number(data.get("slot_minutes")),
+      weeks_visible: Number(data.get("weeks_visible")),
+      days: rows.map((row, weekday) => {
+        const hours = row.fields.get();
+        // Dia sem atendimento pode estar com campo vazio, e o servidor ignora estes horários.
+        return { weekday, works: row.works.checked, ...(row.works.checked ? hours : { opens: "08:00", closes: "18:00" }) };
+      }),
+    });
+    changed(false);
+    say("Semana salva. A agenda já mudou.");
+    if (outside.length) warnOutside(outside);
+    await reload();
+  } catch (error) {
+    fail(error);
+  }
+  save.disabled = false;
+});
+
+// Folgas
 
 export async function reloadDaysOff() {
   renderDaysOff((await api<Schedule>("/admin/schedule")).days_off);
@@ -99,60 +117,24 @@ export async function reloadDaysOff() {
 function renderDaysOff(list: Schedule["days_off"]) {
   $("days-off").replaceChildren(
     ...list.map((off) => {
-      const item = document.createElement("li");
-      item.className = "flex items-center justify-between gap-4 border-b border-line py-2";
-      const text = document.createElement("span");
-      text.className = "font-semibold";
-      text.textContent =
-        off.start_date === off.end_date ? longDay(off.start_date) : `${longDay(off.start_date)} até ${longDay(off.end_date)}`;
-      const remove = document.createElement("button");
-      remove.className = "link with-icon shrink-0 py-3";
-      setLabel(remove, "x", "Tirar");
-      remove.setAttribute("aria-label", `Tirar a folga de ${text.textContent}`);
-      remove.addEventListener("click", async () => {
+      const text = off.start_date === off.end_date ? longDay(off.start_date) : `${longDay(off.start_date)} até ${longDay(off.end_date)}`;
+      const remove = button("link with-icon py-3", "Tirar", "x", async () => {
         remove.disabled = true;
         try {
           await api(`/admin/days-off/${off.id}`, "DELETE");
           say("Folga retirada. Os horários voltaram para a agenda.");
+          await reloadDaysOff();
+          await reload();
         } catch (error) {
+          remove.disabled = false;
           fail(error);
         }
-        await reloadDaysOff().catch(fail);
-        reloadWeek();
       });
-      item.append(text, remove);
-      return item;
+      remove.setAttribute("aria-label", `Tirar a folga de ${text}`);
+      return el("li", "row", el("span", "font-semibold", text), remove);
     }),
   );
 }
-
-form.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const data = new FormData(form);
-  const lunch = field("has_lunch").checked;
-  const button = form.querySelector<HTMLButtonElement>("button.btn")!;
-  button.disabled = true;
-  try {
-    const outside = await api<Outside[]>("/admin/schedule", "PUT", {
-      slot_minutes: Number(data.get("slot_minutes")),
-      weeks_visible: Number(data.get("weeks_visible")),
-      lunch_start: lunch ? data.get("lunch_start") : null,
-      lunch_end: lunch ? data.get("lunch_end") : null,
-      days: DAYS.map((_, weekday) => ({
-        weekday,
-        works: field(`works-${weekday}`).checked,
-        opens: field(`opens-${weekday}`).value || "08:00",
-        closes: field(`closes-${weekday}`).value || "18:00",
-      })),
-    });
-    say("Horários salvos. A agenda já mudou.");
-    warnOutside(outside);
-    reloadWeek();
-  } catch (error) {
-    fail(error);
-  }
-  button.disabled = false;
-});
 
 const dateField = (name: string) => offForm.elements.namedItem(name) as HTMLInputElement;
 dateField("start_date").addEventListener("change", () => {
@@ -169,10 +151,42 @@ offForm.addEventListener("submit", async (event) => {
     });
     offForm.reset();
     say("Folga adicionada.");
-    warnOutside(outside);
+    if (outside.length) warnOutside(outside);
     await reloadDaysOff();
-    reloadWeek();
+    await reload();
   } catch (error) {
     fail(error);
   }
 });
+
+// Clientes fixos
+
+export async function reloadRegulars() {
+  const list = await api<Regular[]>("/admin/regulars");
+  if (!list.length) {
+    $("regulars").replaceChildren(el("li", "text-mute", "Nenhum ainda. Ao marcar um cliente na Agenda, escolha “Toda semana” em Repetir."));
+    return;
+  }
+  $("regulars").replaceChildren(
+    ...list.map((regular) => {
+      const when = `${DAYS[regular.weekday]} às ${regular.starts.slice(0, 5)}, ${regular.every_weeks === 1 ? "toda semana" : "a cada 2 semanas"}`;
+      const text = el("span", "font-semibold", regular.nickname, el("small", "", when));
+      if (regular.skipped.length) text.append(el("small", "text-red!", `Sem vaga em ${regular.skipped.map(shortDate).join(", ")}`));
+      const stop = el("button", "link with-icon py-3");
+      stop.type = "button";
+      setLabel(stop, "x", "Parar");
+      stop.setAttribute("aria-label", `Parar de repetir ${regular.nickname}`);
+      onSecondTap(stop, async () => {
+        try {
+          await api(`/admin/regulars/${regular.id}`, "DELETE");
+          say(`${regular.nickname} não é mais cliente fixo.`);
+          await reloadRegulars();
+          await reload();
+        } catch (error) {
+          fail(error);
+        }
+      });
+      return el("li", "row", text, stop);
+    }),
+  );
+}

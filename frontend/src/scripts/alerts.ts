@@ -1,7 +1,7 @@
 // Avisos de reserva nova neste aparelho.
 import { api } from "./api";
 import { setLabel } from "./icons";
-import { fail, say } from "./panel";
+import { fail, say } from "./ui";
 
 const button = document.getElementById("alerts") as HTMLButtonElement;
 const help = document.getElementById("alerts-help") as HTMLDialogElement;
@@ -25,7 +25,7 @@ export async function loadAlerts() {
 async function turnOn() {
   if (!supported) return help.showModal(); // iPhone fora da tela de início
   if ((await Notification.requestPermission()) !== "granted") {
-    return say("O navegador está bloqueando os avisos. Libere as notificações deste site nas configurações dele.", true);
+    return say("O navegador está bloqueando os avisos. Libere as notificações deste site nas configurações dele.", { failed: true });
   }
   await navigator.serviceWorker.register("/avisos.js");
   const { pushManager } = await navigator.serviceWorker.ready;
@@ -62,7 +62,7 @@ button.addEventListener("click", async () => {
       await turnOn();
     }
   } catch (error) {
-    if (error instanceof DOMException) say("Não deu para ligar os avisos neste navegador. Tente pelo Chrome.", true);
+    if (error instanceof DOMException) say("Não deu para ligar os avisos neste navegador. Tente pelo Chrome.", { failed: true });
     else fail(error);
   }
   button.disabled = false;

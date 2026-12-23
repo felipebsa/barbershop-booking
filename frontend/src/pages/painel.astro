@@ -8,6 +8,7 @@ import { barbearia } from "../barbearia";
   <Fragment slot="head">
     <link rel="manifest" href="/painel.webmanifest" />
     <link rel="apple-touch-icon" href="/icone-192.png" />
+    <meta name="apple-mobile-web-app-title" content="Agenda" />
   </Fragment>
   <main id="login" class="mx-auto grid min-h-svh max-w-sm content-center gap-8 px-5" hidden>
     <img src={barbearia.logo} width="88" height="88" alt="" />
@@ -27,79 +28,73 @@ import { barbearia } from "../barbearia";
   </main>
 
   <div id="panel" hidden>
-    <header class="flex flex-wrap items-center gap-x-8 gap-y-2 bg-ink px-5 py-3 text-white md:px-8">
-      <img src={barbearia.logo} width="44" height="44" alt={barbearia.nome} />
-      <nav class="flex gap-5 font-semibold sm:gap-6">
-        <button class="tab with-icon py-3" data-tab="agenda" aria-pressed="true"><Icon name="calendar-days" />Agenda</button>
-        <button class="tab with-icon py-3" data-tab="hours" aria-pressed="false"><Icon name="clock" />Horários</button>
-        <button class="tab with-icon py-3" data-tab="services" aria-pressed="false"><Icon name="scissors" />Serviços</button>
+    <header class="flex items-center gap-x-8 bg-ink px-5 py-2 text-white md:px-8">
+      <img src={barbearia.logo} width="40" height="40" alt="" />
+      <span class="font-semibold min-[56rem]:hidden">{barbearia.nome}</span>
+      <nav id="nav" aria-label="Partes do painel">
+        <button data-tab="agenda" aria-pressed="true"><Icon name="calendar-days" />Agenda</button>
+        <button data-tab="services" aria-pressed="false"><Icon name="scissors" />Serviços</button>
+        <button data-tab="hours" aria-pressed="false"><Icon name="sliders-horizontal" />Ajustes</button>
       </nav>
-      <div class="ml-auto flex gap-6">
-        <a class="link with-icon py-3" href="/"><Icon name="store" />Ver site</a>
-        <button id="logout" class="link with-icon py-3"><Icon name="log-out" />Sair</button>
-      </div>
+      <a class="link with-icon ml-auto py-3" href="/"><Icon name="store" />Ver site</a>
     </header>
 
-    <p id="notice" class="sticky top-0 z-10 px-5 py-3 font-semibold text-white md:px-8" role="status" hidden></p>
-    <div id="warn" class="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b-[1.5px] border-ink bg-white px-5 py-4 md:px-8" role="status" hidden>
-      <div>
-        <p id="warn-text" class="max-w-[70ch]"></p>
-        <ul id="warn-list" class="mt-2"></ul>
-      </div>
-      <button id="warn-close" class="link with-icon py-1 font-semibold"><Icon name="check" />Já avisei</button>
-    </div>
-    <p id="refunds" class="bg-red px-5 py-3 font-semibold text-white md:px-8" hidden></p>
+    <div id="notice" role="status" popover="manual"><p id="notice-text"></p><button id="notice-undo" class="with-icon"><Icon name="undo-2" />Desfazer</button></div>
 
-    <main id="tab-agenda" class="px-5 py-6 md:px-8">
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-4">
-        <div class="flex gap-2">
-          <button id="previous" class="btn btn-line size-12 min-h-0 p-0" aria-label="Semana anterior">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.5 4 6.5 10l6 6" /></svg>
-          </button>
-          <button id="next" class="btn btn-line size-12 min-h-0 p-0" aria-label="Próxima semana">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4 6 6-6 6" /></svg>
-          </button>
-        </div>
-        <div>
-          <h1 id="week-label" class="font-sans! text-xl! font-semibold! tracking-normal!"></h1>
-          <p id="summary" class="num mt-1 text-mute"></p>
-          <p id="legend" class="mt-1 flex flex-wrap gap-x-5 text-mute">
-            <span class="with-icon"><Icon name="pix" class="text-navy" />já pagou</span>
-            <span class="with-icon"><Icon name="banknote" class="text-navy" />cobrar no local</span>
-          </p>
-        </div>
-        <div class="flex flex-wrap gap-2 md:ml-auto">
-          <button id="alerts" class="btn btn-line min-h-12 px-4" aria-pressed="false" hidden></button>
-          <button id="edit" class="btn btn-line min-h-12 px-4" aria-pressed="false"></button>
-        </div>
+    <main id="tab-agenda" class="panel-main">
+      <div id="hint" hidden>
+        <p id="hint-text"></p>
+        <button id="hint-cancel" class="link with-icon py-2 font-semibold"><Icon name="x" />Desistir</button>
       </div>
-      <p id="hint" class="mt-5 bg-navy px-4 py-3 text-white" hidden></p>
-      <div id="tabs" class="mt-6 mb-4 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
-      <div id="grid" class="mt-6 min-[56rem]:grid min-[56rem]:grid-cols-7 min-[56rem]:gap-2"></div>
+      <p id="refunds" class="mb-4 rounded-sm bg-red px-4 py-3 font-semibold text-white" hidden></p>
+      <section id="warn" class="mb-4 rounded-sm bg-white p-4" aria-labelledby="warn-text" hidden>
+        <h2 id="warn-text" class="font-sans! text-lg! font-semibold! leading-snug! tracking-normal!"></h2>
+        <ul id="warn-list" class="mt-2"></ul>
+        <button id="warn-close" class="btn mt-4 w-full sm:w-auto"><Icon name="check" />Já resolvi</button>
+      </section>
+      <button id="reminders" class="strip" hidden><Icon name="whatsapp" /><span></span><Icon name="chevron-right" /></button>
+      <div id="install-tip" class="strip" hidden>
+        <Icon name="smartphone" />
+        <button class="py-2 text-left font-semibold" data-install>Colocar na tela do celular</button>
+        <button id="install-dismiss" class="-mr-2 grid size-12 place-items-center" aria-label="Agora não"><Icon name="x" /></button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="previous" class="arrow" aria-label="Semana anterior">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.5 4 6.5 10l6 6" /></svg>
+        </button>
+        <p id="week-label" class="grow text-center font-semibold min-[56rem]:grow-0"></p>
+        <button id="next" class="arrow" aria-label="Próxima semana">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m7.5 4 6 6-6 6" /></svg>
+        </button>
+        <button id="to-today" class="link px-2 py-3 font-semibold" hidden>Hoje</button>
+      </div>
+      <div id="tabs" class="mt-2 mb-6 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
+      <div id="grid" class="min-[56rem]:mt-6 min-[56rem]:grid min-[56rem]:grid-cols-7 min-[56rem]:gap-2"></div>
     </main>
 
-    <main id="tab-hours" class="max-w-3xl px-5 py-8 md:px-8" hidden>
-      <h1 class="text-3xl">Horários</h1>
-      <p class="mt-3 max-w-[60ch] text-mute">A agenda se monta sozinha com o que está aqui. Quem já reservou não perde o horário quando você muda.</p>
+    <main id="tab-services" class="panel-main max-w-3xl" hidden>
+      <section aria-labelledby="done-title">
+        <h1 id="done-title" class="text-3xl">Serviços feitos</h1>
+        <dl id="done" class="mt-6 grid grid-cols-2 border-y-[1.5px] border-ink sm:grid-cols-4"></dl>
+        <p id="done-services" class="num mt-4 text-mute"></p>
+      </section>
+
+      <h2 class="mt-14 text-3xl">Preços</h2>
+      <p class="mt-3 max-w-[60ch] text-mute">Mudar o preço não altera o que já foi reservado.</p>
+      <div id="services" class="mt-8 grid gap-6"></div>
+      <button id="add-service" class="btn btn-line mt-6 w-full sm:w-auto"><Icon name="plus" />Criar outro serviço</button>
+    </main>
+
+    <main id="tab-hours" class="panel-main max-w-3xl" hidden>
+      <h1 class="text-3xl">Ajustes</h1>
 
       <form id="hours-form" class="mt-8 grid gap-10">
         <fieldset>
-          <legend class="legend"><Icon name="calendar-days" />Dias de trabalho</legend>
+          <legend class="legend"><Icon name="calendar-days" />Sua semana normal</legend>
+          <p class="mb-3 text-mute">A agenda se monta sozinha com estes horários. Para mudar um dia só, use “Ajustar dia” na Agenda.</p>
           <div id="work-days"></div>
         </fieldset>
-
-        <fieldset>
-          <legend class="legend"><Icon name="coffee" />Almoço</legend>
-          <div class="rule-row">
-            <label class="flex min-h-12 cursor-pointer items-center gap-3 font-semibold"><input class="size-5" type="checkbox" name="has_lunch" />Paro para o almoço</label>
-            <div id="lunch-times" class="times">
-              <input class="field" type="time" name="lunch_start" aria-label="Começo do almoço" />
-              <span>às</span>
-              <input class="field" type="time" name="lunch_end" aria-label="Fim do almoço" />
-            </div>
-          </div>
-        </fieldset>
-
         <fieldset>
           <legend class="legend"><Icon name="timer" />Um cliente a cada</legend>
           <div class="pills grid-cols-3">
@@ -108,9 +103,8 @@ import { barbearia } from "../barbearia";
             <label><input type="radio" name="slot_minutes" value="60" />1 hora</label>
           </div>
         </fieldset>
-
         <fieldset>
-          <legend class="legend"><Icon name="eye" />O cliente vê a agenda de</legend>
+          <legend class="legend"><Icon name="eye" />O cliente pode marcar até</legend>
           <div class="pills grid-cols-2 sm:grid-cols-4">
             <label><input type="radio" name="weeks_visible" value="1" />1 semana</label>
             <label><input type="radio" name="weeks_visible" value="2" />2 semanas</label>
@@ -118,40 +112,45 @@ import { barbearia } from "../barbearia";
             <label><input type="radio" name="weeks_visible" value="4" />4 semanas</label>
           </div>
         </fieldset>
-
-        <button class="btn sm:justify-self-start"><Icon name="check" />Salvar horários</button>
+        <div id="hours-save" hidden><button class="btn w-full sm:w-auto"><Icon name="check" />Salvar mudanças</button></div>
       </form>
 
-      <section class="mt-14" aria-labelledby="off-title">
-        <h2 id="off-title" class="legend"><Icon name="calendar-off" />Folgas</h2>
-        <p class="border-t-[1.5px] border-ink pt-4 text-mute">Dias em que você não vai atender, como feriado ou férias.</p>
-        <ul id="days-off" class="mt-2"></ul>
+      <section class="mt-12" aria-labelledby="off-title">
+        <h2 id="off-title" class="legend"><Icon name="calendar-off" />Folgas e férias</h2>
+        <ul id="days-off"></ul>
         <form id="off-form" class="mt-4 grid grid-cols-2 items-end gap-3 *:min-w-0 sm:grid-cols-[1fr_1fr_auto]">
           <label class="grid gap-2 font-semibold">Do dia<input class="field font-normal" type="date" name="start_date" required /></label>
           <label class="grid gap-2 font-semibold">Até o dia<input class="field font-normal" type="date" name="end_date" required /></label>
-          <button class="btn btn-line col-span-2 sm:col-span-1"><Icon name="plus" />Adicionar folga</button>
+          <button class="btn btn-line col-span-2 sm:col-span-1"><Icon name="plus" />Adicionar</button>
         </form>
       </section>
-    </main>
 
-    <main id="tab-services" class="max-w-3xl px-5 py-8 md:px-8" hidden>
-      <section aria-labelledby="done-title">
-        <h1 id="done-title" class="text-3xl">Serviços feitos</h1>
-        <dl id="done" class="mt-6 grid grid-cols-2 border-y-[1.5px] border-ink sm:grid-cols-4"></dl>
-        <p id="done-services" class="num mt-4 text-mute"></p>
+      <section class="mt-12" aria-labelledby="regulars-title">
+        <h2 id="regulars-title" class="legend"><Icon name="repeat" />Clientes fixos</h2>
+        <ul id="regulars"></ul>
       </section>
 
-      <h2 class="mt-14 text-3xl">Preços</h2>
-      <p class="mt-3 max-w-[60ch] text-mute">Um serviço demorado, como luzes, pode ocupar mais de um horário seguido. Mudar o preço não altera o que já foi reservado.</p>
-      <div id="services" class="mt-8 grid gap-6"></div>
-      <button id="add-service" class="btn btn-line mt-6"><Icon name="plus" />Adicionar serviço</button>
+      <section class="mt-12" aria-labelledby="device-title">
+        <h2 id="device-title" class="legend"><Icon name="smartphone" />Neste celular</h2>
+        <div class="grid gap-3 sm:justify-items-start">
+          <button id="alerts" class="btn btn-line" aria-pressed="false" hidden></button>
+          <button id="install" class="btn btn-line" data-install hidden><Icon name="plus" />Colocar na tela do celular</button>
+          <button id="logout" class="btn btn-line"><Icon name="log-out" />Sair do painel</button>
+        </div>
+      </section>
     </main>
   </div>
 
   <dialog id="slot-sheet" class="sheet" aria-labelledby="slot-title">
-    <div class="flex min-h-full flex-col gap-6">
-      <h2 id="slot-title" class="text-3xl"></h2>
-      <dl id="slot-details" class="grid grid-cols-[1fr_auto] gap-4 border-y-[1.5px] border-ink py-4 text-lg"></dl>
+    <div id="slot-main" class="flex min-h-full flex-col gap-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="slot-title" class="text-3xl"></h2>
+          <p id="slot-when" class="num mt-2 text-lg"></p>
+        </div>
+        <button class="close" data-dismiss type="button" aria-label="Voltar"><Icon name="x" /></button>
+      </div>
+      <dl id="slot-details" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 border-y border-line py-4"></dl>
 
       <form id="book-form" class="grid gap-4">
         <label class="grid gap-2 font-semibold">
@@ -166,24 +165,84 @@ import { barbearia } from "../barbearia";
           Serviço
           <select class="field font-normal" name="service_id" required></select>
         </label>
-        <label id="book-weeks" class="grid gap-2 font-semibold">
-          Repetir toda semana
-          <select class="field font-normal" name="weeks">
-            <option value="1">Não, só desta vez</option>
-            <option value="4">Por 4 semanas</option>
-            <option value="8">Por 8 semanas</option>
-            <option value="12">Por 12 semanas</option>
+        <label id="book-repeat" class="grid gap-2 font-semibold">
+          Repetir
+          <select class="field font-normal" name="every_weeks">
+            <option value="0">Só desta vez</option>
+            <option value="1">Toda semana, até eu parar</option>
+            <option value="2">A cada 2 semanas, até eu parar</option>
           </select>
         </label>
         <button class="btn"><Icon name="check" /><span id="book-submit">Marcar horário</span></button>
       </form>
+
       <a id="slot-whatsapp" class="btn btn-whatsapp" target="_blank" rel="noopener"><Icon name="whatsapp" />Chamar no WhatsApp</a>
+      <button id="slot-services" class="btn btn-line" type="button"><Icon name="plus" />Adicionar serviço</button>
+      <button id="slot-move" class="btn btn-line" type="button"><Icon name="calendar-sync" />Mudar horário</button>
       <button id="slot-missed" class="btn btn-line" type="button"></button>
       <button id="slot-close" class="btn btn-line" type="button"><Icon name="lock" />Fechar este horário</button>
+      <button id="slot-cancel" class="btn btn-line btn-danger" type="button"></button>
+      <button id="slot-keep" class="btn btn-line btn-danger" type="button"></button>
+      <button id="slot-stop" class="btn btn-line btn-danger" type="button"></button>
+    </div>
+    <form id="services-form" class="flex min-h-full flex-col gap-4" hidden>
+      <h2 class="text-3xl">O que ele vai fazer?</h2>
+      <div id="services-options"></div>
+      <dl id="services-total" class="grid grid-cols-[1fr_auto] gap-2 text-lg"></dl>
+      <button class="btn"><Icon name="check" />Salvar</button>
+      <button id="services-back" class="link with-icon self-start py-3 font-semibold" type="button"><Icon name="arrow-left" />Voltar</button>
+    </form>
+  </dialog>
 
-      <button id="slot-move" class="btn" type="button"><Icon name="calendar-sync" />Mudar horário</button>
-      <button id="slot-cancel" class="btn btn-line" type="button"></button>
-      <button id="slot-keep" class="btn btn-line" type="button"></button>
+  <dialog id="day-sheet" class="sheet" aria-labelledby="day-title">
+    <div class="flex min-h-full flex-col gap-3">
+      <div class="mb-2 flex items-start justify-between gap-4">
+        <div>
+          <h2 id="day-title" class="text-3xl"></h2>
+          <p id="day-now" class="num mt-2 text-mute"></p>
+        </div>
+        <button class="close" data-dismiss type="button" aria-label="Voltar"><Icon name="x" /></button>
+      </div>
+      <button id="day-usual" class="option" type="button"><Icon name="undo-2" /><span></span></button>
+      <button id="day-off" class="option" type="button"><Icon name="calendar-off" /><span>Não atender neste dia</span></button>
+      <button id="day-other" class="option" type="button" aria-expanded="false" aria-controls="day-form"><Icon name="clock" /><span></span></button>
+      <form id="day-form" class="grid gap-4 pb-3" hidden>
+        <div id="day-hours"></div>
+        <button class="btn"><Icon name="check" />Salvar só neste dia</button>
+      </form>
+      <button id="day-extra" class="option" type="button" aria-expanded="false" aria-controls="extra-form"><Icon name="clock-plus" /><span>Abrir mais um horário</span></button>
+      <form id="extra-form" class="grid grid-cols-[1fr_auto] items-end gap-3 pb-3" hidden>
+        <label class="grid gap-2 font-semibold">Começa às<input class="field font-normal" type="time" name="time" required /></label>
+        <button class="btn"><Icon name="check" />Abrir</button>
+      </form>
+      <p class="mt-auto pt-3 text-mute">A mudança vale só para este dia. Quem já marcou não perde o lugar.</p>
+    </div>
+  </dialog>
+
+  <dialog id="reminders-sheet" class="sheet" aria-labelledby="reminders-title">
+    <div class="flex min-h-full flex-col gap-4">
+      <div class="flex items-start justify-between gap-4">
+        <h2 id="reminders-title" class="text-3xl">Lembrar quem vem amanhã</h2>
+        <button class="close" data-dismiss type="button" aria-label="Voltar"><Icon name="x" /></button>
+      </div>
+      <p class="text-mute">Toque em Lembrar. O WhatsApp abre com a mensagem pronta, é só enviar.</p>
+      <ul id="reminders-list"></ul>
+    </div>
+  </dialog>
+
+  <dialog id="install-help" class="sheet" aria-labelledby="install-title">
+    <div class="flex min-h-full flex-col gap-6">
+      <h2 id="install-title" class="text-3xl">Agenda na tela do celular</h2>
+      <ol id="install-apple" class="pix-steps grid gap-5" hidden>
+        <li>Abra este painel no <strong>Safari</strong> e toque em <span class="with-icon align-bottom font-semibold"><Icon name="share" />Compartilhar</span>.</li>
+        <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+        <li>Pronto. Abra pelo ícone <strong>Agenda</strong>, como um aplicativo.</li>
+      </ol>
+      <ol id="install-other" class="pix-steps grid gap-5" hidden>
+        <li>No Chrome, toque nos <strong>três pontinhos</strong> no canto de cima.</li>
+        <li>Escolha <strong>Adicionar à tela inicial</strong>.</li>
+        <li>Pronto. Abra pelo ícone <strong>Agenda</strong>, como um aplicativo.</li>
+      </ol>
       <button class="link with-icon mt-auto self-start py-3 font-semibold" data-dismiss type="button"><Icon name="arrow-left" />Voltar</button>
     </div>
   </dialog>
@@ -207,23 +266,168 @@ import { barbearia } from "../barbearia";
 </script>
 
 <style is:global>
-  .tab[aria-pressed="true"] { box-shadow: inset 0 -3px var(--color-red); }
-  #edit[aria-pressed="true"], #alerts[aria-pressed="true"] { background: var(--color-navy); color: white; box-shadow: none; }
-  .legend { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.75rem; font: 600 1.25rem/1.2 var(--font-sans); letter-spacing: 0; }
-  .rule-row {
+  .panel-main { padding: 1.25rem 1.25rem calc(6.5rem + env(safe-area-inset-bottom)); }
+  /* No celular, a navegação fica embaixo, perto do dedão. */
+  #nav {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
     display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.25rem 1.5rem;
-    padding-block: 0.75rem;
-    border-top: 1.5px solid var(--color-ink);
+    grid-template-columns: repeat(3, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--color-ink);
+    color: white;
   }
-  #work-days .rule-row + .rule-row { border-top: 1px solid var(--color-line); }
-  .rule-row[data-off] .times, .rule-row[data-off] .count { display: none; }
+  #nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: 4rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #a9b0b3;
+  }
+  #nav button[aria-pressed="true"] { color: white; box-shadow: inset 0 3px var(--color-red); }
+  #notice:not(:popover-open) { display: none; }
+  #notice {
+    position: fixed;
+    width: auto;
+    margin: 0;
+    border: 0;
+    inset: auto 0.75rem calc(4.75rem + env(safe-area-inset-bottom)) 0.75rem;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.5rem;
+    padding: 0.25rem 1rem;
+    border-radius: 6px;
+    background: var(--color-navy);
+    color: white;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  #notice.failed { background: var(--color-red); }
+  #notice button { min-height: 3rem; flex: none; text-decoration: underline; text-underline-offset: 0.25em; }
+  #hint {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: -1.25rem -1.25rem 1rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--color-navy);
+    color: white;
+  }
+  #hint .link:hover { color: white; }
+  .strip {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.25rem;
+    margin-bottom: 0.75rem;
+    padding: 0 1rem;
+    background: white;
+    border-radius: 4px;
+    text-align: left;
+    font-weight: 600;
+  }
+  [data-moving] .strip { display: none; }
+  .strip > .icon:first-child { color: #0f7a3e; }
+  #install-tip > .icon:first-child { color: var(--color-navy); }
+  .arrow, .close { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 4px; }
+  .arrow:hover, .close:hover { background: white; }
+  .close { margin: -0.5rem -0.75rem 0 0; }
+
+  .day-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 4.25rem;
+    border-radius: 4px;
+    line-height: 1.25;
+  }
+  .day-tab small { font-size: 0.8125rem; color: var(--color-mute); }
+  .day-tab strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+  .day-tab.today strong { color: var(--color-red); }
+  .day-tab[aria-pressed="true"] { background: var(--color-ink); color: white; }
+  .day-tab[aria-pressed="true"] :is(small, strong) { color: white; }
+
+  .day-head { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+  .day-head h2 { grid-column: 1 / -1; font-size: 1.25rem; line-height: 1.1; }
+  .day-head .short { display: none; }
+  .day-head p { color: var(--color-mute); font-variant-numeric: tabular-nums; }
+  .day-head .btn { min-height: 3rem; padding: 0 1rem; }
+  .earlier { margin-bottom: 0.375rem; }
+  .earlier summary { padding: 0.75rem 0; font-weight: 600; color: var(--color-mute); cursor: pointer; }
+  .cells { display: grid; gap: 0.375rem; }
+  .cell {
+    display: grid;
+    grid-template-columns: 3.25rem 1fr auto;
+    align-items: center;
+    gap: 0 0.5rem;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.375rem 1rem;
+    text-align: left;
+    line-height: 1.25;
+    border-radius: 4px;
+    font-variant-numeric: tabular-nums;
+    transition: background 0.15s, color 0.15s;
+  }
+  .cell > span { min-width: 0; }
+  .cell b, .cell small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cell b { font-weight: 600; }
+  .cell small { font-size: 0.875rem; }
+  .cell .tag { font-size: 0.9375rem; font-weight: 600; }
+  .cell.free { background: white; }
+  .cell.free b { font-weight: 400; color: var(--color-mute); }
+  .cell.booked { min-height: 4rem; background: var(--color-navy); color: white; }
+  .cell.missed { background: transparent; color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
+  .cell.missed b { text-decoration: line-through; }
+  .cell.held { background: repeating-linear-gradient(115deg, #dfe3e3 0 8px, #cdd4d4 8px 16px); }
+  .cell.closed { color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
+  .cell.closed b { font-weight: 400; }
+  @media (hover: hover) {
+    .cell.free:hover:not(:disabled), .cell.closed:hover:not(:disabled) { background: var(--color-red); color: white; box-shadow: none; }
+    .cell:is(.free, .closed):hover:not(:disabled) b { color: white; }
+  }
+  .cell:active:not(:disabled) { transform: scale(0.985); }
+
+  .option {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 1rem;
+    min-height: 3.75rem;
+    padding: 0 1rem;
+    background: white;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1.5px var(--color-line);
+    text-align: left;
+    font-weight: 600;
+  }
+  .option:hover, .option[aria-expanded="true"] { box-shadow: inset 0 0 0 1.5px var(--color-ink); }
+  .btn-danger { color: var(--color-red); box-shadow: inset 0 0 0 1.5px var(--color-red); }
+  .btn-danger:hover { background: var(--color-red); }
+  #alerts[aria-pressed="true"] { background: var(--color-navy); color: white; box-shadow: none; }
+
+  .legend { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.75rem; font: 600 1.25rem/1.2 var(--font-sans); letter-spacing: 0; }
+  .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 1rem; min-height: 3.75rem; padding-block: 0.5rem; border-top: 1px solid var(--color-line); }
+  .row:last-child { border-bottom: 1px solid var(--color-line); }
+  .row > .hours { grid-column: 1 / -1; padding: 0.25rem 0 1.25rem; }
+  .row small { display: block; font-size: 0.9375rem; font-weight: 400; color: var(--color-mute); }
+  .hours { display: grid; gap: 0.75rem; }
   .times { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; }
-  #off-form .field { min-width: 0; padding-inline: 0.75rem; }
-  .times .field { min-height: 3rem; padding-inline: 0.75rem; }
-  .count { color: var(--color-mute); }
-  .count.bad { color: var(--color-red); font-weight: 600; }
+  .times .field, #off-form .field { min-width: 0; padding-inline: 0.75rem; }
+  .check { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; font-weight: 600; cursor: pointer; }
+  .check input { width: 1.5rem; height: 1.5rem; flex: none; }
+  #hours-save { position: sticky; bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
   .pills { display: grid; gap: 0.375rem; }
   .pills label {
     display: grid;
@@ -238,33 +442,28 @@ import { barbearia } from "../barbearia";
   .pills input { position: absolute; opacity: 0; pointer-events: none; }
   .pills label:has(:checked) { background: var(--color-ink); color: white; }
   .pills label:has(:focus-visible) { outline: 3px solid var(--color-red); outline-offset: 3px; }
-  @media (width >= 40rem) {
-    .rule-row { grid-template-columns: 9rem 21rem 1fr; align-items: center; min-height: 4.5rem; }
-    .rule-row:has(#lunch-times) { grid-template-columns: 1fr 21rem; }
-  }
-  .cells { display: grid; gap: 0.375rem; }
-  .cell {
-    display: grid;
-    grid-template-columns: 3.25rem 1fr auto;
-    align-items: center;
-    width: 100%;
-    min-height: 3rem;
-    padding: 0.25rem 0.75rem;
-    text-align: left;
-    line-height: 1.2;
-    border-radius: 4px;
-    font-variant-numeric: tabular-nums;
-    transition: background 0.15s, color 0.15s;
-  }
-  .cell > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cell.free { background: white; }
-  .cell.booked { background: var(--color-navy); color: white; font-weight: 600; }
-  .cell.booked.unpaid { background: #cfdaf0; color: var(--color-ink); }
-  .cell.held { background: repeating-linear-gradient(115deg, #dfe3e3 0 8px, #cdd4d4 8px 16px); }
-  .cell.past { opacity: 0.55; }
-  .cell.closed { color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
-  .cell.free:hover:not(:disabled), .cell.closed:hover { background: var(--color-red); color: white; box-shadow: none; }
+  #services-options .check { justify-content: space-between; min-height: 3.75rem; border-top: 1px solid var(--color-line); }
+  #services-options .check span { flex: 1; }
+
   @media (width >= 56rem) {
-    .cell { font-size: 0.9375rem; padding: 0.25rem 0.5rem; grid-template-columns: 2.9rem 1fr auto; min-height: 2.75rem; }
+    .panel-main { padding: 1.5rem 2rem 4rem; }
+    #nav { position: static; display: flex; gap: 1.5rem; padding: 0; }
+    #nav button { flex-direction: row; gap: 0.6em; min-height: 3.25rem; font-size: 1.0625rem; }
+    #nav button[aria-pressed="true"] { box-shadow: inset 0 -3px var(--color-red); }
+    #notice { inset: auto auto 1.5rem 50%; transform: translateX(-50%); min-width: 24rem; }
+    #hint { display: flex; align-items: center; justify-content: space-between; margin: -1.5rem -2rem 1rem; padding-inline: 2rem; }
+    #hint[hidden] { display: none; }
+    .strip { width: auto; min-width: 24rem; }
+    #hours-save { bottom: 1.5rem; }
+    .day-head h2 { font: 600 1.125rem/1.3 var(--font-sans); letter-spacing: 0; }
+    .day-head .long { display: none; }
+    .day-head .short { display: inline; }
+    .day-head { grid-template-columns: 1fr; }
+    .day-head div { min-height: 3.75rem; font-size: 0.875rem; }
+    .day-head .btn { min-height: 2.5rem; padding: 0 0.5rem; font-size: 0.9375rem; }
+    .cell { grid-template-columns: 2.75rem 1fr; padding: 0.25rem 0.5rem; font-size: 0.9375rem; min-height: 2.75rem; }
+    .cell.booked { min-height: 3.5rem; }
+    .cell .tag { grid-column: 2; font-size: 0.8125rem; }
+    .cell.free .tag, .cell.closed .tag { display: none; }
   }
 </style>

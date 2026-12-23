@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from config import settings
 from database import Base, engine
-from models import device, reservation, schedule, service, slot, user  # noqa: F401
+from models import device, regular, reservation, schedule, service, slot, user  # noqa: F401
 
 VERSION_FILE = "version.txt"
 CONFIG = Path(__file__).with_name("alembic.ini")

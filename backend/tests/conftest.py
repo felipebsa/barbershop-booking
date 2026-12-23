@@ -40,16 +40,16 @@ def schema():
 @pytest.fixture(autouse=True)
 def clean(schema, monkeypatch):
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE slots, reservations, services, users, days_off, devices RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE slots, reservations, services, users, days_off, day_hours, regulars, devices RESTART IDENTITY CASCADE"))
     auth.failures.clear()
     with SessionLocal() as session:
         ensure_owner(session)
         session.execute(
             update(Schedule).values(
-                slot_minutes=45, weeks_visible=4, lunch_start=time(13, 15), lunch_end=time(14)
+                slot_minutes=45, weeks_visible=4, reminded_on=None
             )
         )
-        session.execute(update(WorkDay).values(works=WorkDay.weekday < 6, opens=time(8), closes=time(20)))
+        session.execute(update(WorkDay).values(works=WorkDay.weekday < 6, opens=time(8), closes=time(20), lunch_start=time(13, 15), lunch_end=time(14)))
         session.commit()
     monkeypatch.setattr(pix, "provider", pix.SimulatedPix())
 

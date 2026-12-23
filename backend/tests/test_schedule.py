@@ -33,11 +33,13 @@ def times(client, day):
     return [s[11:] for s in starts(client, day) if s[:10] == str(day)]
 
 
-def save(client, hours=None, **changes):
-    """Muda só o que foi pedido. `hours`: {dia da semana: campos}."""
+def save(client, hours=None, lunch=None, **changes):
+    """Muda só o que foi pedido. `hours`: {dia da semana: campos}. `lunch`: (começo, fim) de todos."""
     data = client.get("/api/admin/schedule").json()
     data.pop("days_off")
     for day in data["days"]:
+        if lunch:
+            day["lunch_start"], day["lunch_end"] = lunch
         day.update((hours or {}).get(day["weekday"], {}))
     return client.put("/api/admin/schedule", json={**data, **changes})
 
@@ -65,7 +67,7 @@ def test_changing_interval_hours_and_lunch(owner, hours):
     reply = save(
         owner,
         {5: {"opens": "09:00", "closes": "13:00"}, 6: {"works": True, "opens": "10:00", "closes": "12:00"}, 0: {"works": False}},
-        slot_minutes=60, lunch_start="12:00", lunch_end="13:30",
+        slot_minutes=60, lunch=("12:00", "13:30"),
     )
     assert reply.status_code == 200 and reply.json() == []
     assert times(owner, MONDAY) == []
@@ -76,7 +78,7 @@ def test_changing_interval_hours_and_lunch(owner, hours):
 
 
 def test_lunch_can_be_turned_off(owner, hours):
-    save(owner, slot_minutes=60, lunch_start=None, lunch_end=None)
+    save(owner, slot_minutes=60, lunch=(None, None))
     assert len(times(owner, MONDAY)) == 12
 
 
@@ -103,7 +105,7 @@ def test_owner_is_told_who_is_outside_the_new_hours(client, owner, hours):
 
 def test_booking_beside_lunch_change_is_reported(client, owner, hours):
     booked(client, at(MONDAY, "11:45"), service_id=2, nickname="Luzes")  # até 13h15
-    assert [o["nickname"] for o in save(owner, lunch_start="12:30", lunch_end="13:30").json()] == ["Luzes"]
+    assert [o["nickname"] for o in save(owner, lunch=("12:30", "13:30")).json()] == ["Luzes"]
 
 
 def test_customer_mid_checkout_keeps_the_slot(client, owner, hours):
@@ -120,8 +122,8 @@ def test_customer_mid_checkout_keeps_the_slot(client, owner, hours):
     [
         ({0: {"opens": "18:00", "closes": "09:00"}}, {}),
         ({0: {"opens": "08:00", "closes": "08:30"}}, {}),
-        ({}, {"lunch_start": "14:00", "lunch_end": "13:00"}),
-        ({}, {"lunch_start": None}),
+        ({}, {"lunch": ("14:00", "13:00")}),
+        ({}, {"lunch": (None, "13:00")}),
         ({}, {"slot_minutes": 7}),
         ({}, {"weeks_visible": 5}),
         ({}, {"days": []}),
@@ -158,10 +160,11 @@ def test_day_off_keeps_bookings_and_can_be_undone(client, owner, hours):
     assert [o["nickname"] for o in reply.json()] == ["Avisar"]
     assert times(owner, MONDAY) == ["10:15"]
     assert times(owner, MONDAY + timedelta(days=2)) == [] and times(owner, MONDAY + timedelta(days=3))
-    assert day_off(owner, MONDAY + timedelta(days=2)).status_code == 409  # já está de folga
-
-    week = owner.get("/api/admin/week", params={"start": str(MONDAY)}).json()
-    assert owner.delete(f"/api/admin/days-off/{week['days_off'][0]['id']}").status_code == 204
+    # Marcar de novo, por cima, junta em uma folga só.
+    assert day_off(owner, MONDAY + timedelta(days=2)).status_code == 201
+    assert day_off(owner, MONDAY, MONDAY + timedelta(days=2)).status_code == 201
+    [off] = owner.get("/api/admin/schedule").json()["days_off"]
+    assert owner.delete(f"/api/admin/days-off/{off['id']}").status_code == 204
     assert len(times(owner, MONDAY)) == 15
 
 
@@ -223,13 +226,6 @@ def test_sync_is_stable(db, hours):
     before = ids()
     schedule.sync(db)
     assert before and ids() == before
-
-
-def test_fixed_client_repeats_and_reports_failures(owner, hours):
-    day_off(owner, MONDAY + timedelta(weeks=3))
-    body = {"service_id": 1, "start": at(MONDAY, "08:00"), "nickname": "Fixo", "weeks": 11}
-    failed = owner.post("/api/admin/reservations", json=body).json()["failed"]
-    assert [f[:10] for f in failed] == [str(MONDAY + timedelta(weeks=3))]
 
 
 def finished(db, ago, service="Corte", status=Status.CONFIRMED):

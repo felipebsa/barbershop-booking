@@ -52,11 +52,12 @@ def done(db: Session = Depends(get_db)) -> SchemaDone:
         .select_from(Reservation)
         .where(*finished)
     ).one()
+    service_name = func.unnest(Reservation.services).label("service")
     by_service = db.execute(
-        select(Reservation.service_name, func.count())
+        select(service_name, func.count())
         .where(*finished, Reservation.start_at >= month_start)
-        .group_by(Reservation.service_name)
-        .order_by(func.count().desc(), Reservation.service_name)
+        .group_by(service_name)
+        .order_by(func.count().desc(), service_name)
     )
     return SchemaDone(
         today=day,

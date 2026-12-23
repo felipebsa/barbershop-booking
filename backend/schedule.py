@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from config import settings
 from models.reservation import Reservation, Status
-from models.schedule import DayOff, Schedule, WorkDay
+from models.schedule import DayHours, DayOff, Schedule, WorkDay
 from models.slot import Kind, Slot
 
 HORIZON = 13
@@ -53,14 +53,14 @@ def visible_until(db: Session) -> datetime:
     return midnight(today() + timedelta(weeks=get_schedule(db).weeks_visible))
 
 
-def day_periods(day: date, hours: WorkDay, schedule: Schedule) -> list[Period]:
+def day_periods(day: date, hours: WorkDay | DayHours, slot_minutes: int) -> list[Period]:
     """Os horários de um dia. O que bateria no almoço passa para depois dele."""
 
     def at(clock: time) -> datetime:
         return datetime.combine(day, clock, settings.tz)
 
-    step = timedelta(minutes=schedule.slot_minutes)
-    lunch = (at(schedule.lunch_start), at(schedule.lunch_end)) if schedule.lunch_start else None
+    step = timedelta(minutes=slot_minutes)
+    lunch = (at(hours.lunch_start), at(hours.lunch_end)) if hours.lunch_start else None
     periods = []
     cursor = at(hours.opens)
     while cursor + step <= at(hours.closes):
@@ -72,18 +72,35 @@ def day_periods(day: date, hours: WorkDay, schedule: Schedule) -> list[Period]:
     return periods
 
 
+def hours_between(db: Session, first: date, last: date) -> dict[date, WorkDay | DayHours | None]:
+    """O horário que vale em cada dia. Folga vence tudo, e o ajuste de uma data vence a semana padrão."""
+    week = {row.weekday: row for row in db.scalars(select(WorkDay))}
+    special = {row.day: row for row in db.scalars(select(DayHours).where(DayHours.day.between(first, last)))}
+    days_off = db.scalars(
+        select(DayOff).where(DayOff.start_date <= last, DayOff.end_date >= first)
+    ).all()
+    result = {}
+    for offset in range((last - first).days + 1):
+        day = first + timedelta(days=offset)
+        usual = week[day.weekday()]
+        if any(d.start_date <= day <= d.end_date for d in days_off):
+            result[day] = None
+        else:
+            result[day] = special.get(day) or (usual if usual.works else None)
+    return result
+
+
 def planned_periods(db: Session) -> set[Period]:
     """Todos os horários que os ajustes pedem, de agora até o fim do horizonte."""
-    schedule = get_schedule(db)
-    hours = {row.weekday: row for row in db.scalars(select(WorkDay))}
-    days_off = db.scalars(select(DayOff).where(DayOff.end_date >= today())).all()
-    planned = set()
-    for offset in range(HORIZON * 7):
-        day = today() + timedelta(days=offset)
-        if not hours[day.weekday()].works or any(d.start_date <= day <= d.end_date for d in days_off):
-            continue
-        planned.update(p for p in day_periods(day, hours[day.weekday()], schedule) if p[0] > now())
-    return planned
+    slot_minutes = get_schedule(db).slot_minutes
+    days = hours_between(db, today(), today() + timedelta(days=HORIZON * 7 - 1))
+    return {
+        period
+        for day, hours in days.items()
+        if hours
+        for period in day_periods(day, hours, slot_minutes)
+        if period[0] > now()
+    }
 
 
 def sync(db: Session) -> None:
