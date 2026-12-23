@@ -18,6 +18,7 @@ from app.models import Reservation, Service, Slot, Status
 log = logging.getLogger("booking")
 
 MAX_OPEN_PER_CLIENT = 5  # vários celulares podem dividir o mesmo IP da operadora
+MAX_UNPAID_PER_CLIENT = 3  # sem pagamento, nada impediria alguém de encher a agenda
 CANCEL_RETRY = timedelta(minutes=2)
 CHARGE_LIFETIME = timedelta(minutes=35)  # 30 do Mercado Pago e uma folga
 
@@ -77,6 +78,8 @@ def hold(db: Session, service_id: int, start: datetime, client_hash: str) -> Res
     )
     if open_count >= MAX_OPEN_PER_CLIENT:
         raise BookingError("Há reservas demais em aberto nesta conexão. Tente em alguns minutos.", 429)
+    if settings.payment_provider == "none":
+        _check_unpaid_limit(db, client_hash)
 
     slots = lock_free_slots(db, start, service.slots)
     if not slots:
@@ -168,7 +171,42 @@ def get_locked(db: Session, code: str) -> Reservation:
     return reservation
 
 
+def _check_unpaid_limit(db: Session, client_hash: str) -> None:
+    upcoming = db.scalar(
+        select(func.count()).where(
+            Reservation.client_hash == client_hash,
+            Reservation.status == Status.CONFIRMED,
+            Reservation.paid_at.is_(None),
+            Reservation.start_at > now(),
+        )
+    )
+    if upcoming >= MAX_UNPAID_PER_CLIENT:
+        raise BookingError(
+            f"Já há {upcoming} horários marcados nesta conexão. Fale com a barbearia para marcar mais.",
+            429,
+        )
+
+
+def confirm_without_payment(db: Session, code: str, nickname: str) -> Reservation:
+    """Modo sem Pix: a reserva vale na hora e o cliente paga na barbearia."""
+    if settings.payment_provider != "none":
+        raise BookingError("Este horário só é confirmado com o pagamento.")
+    reservation = get_locked(db, code)
+    if reservation.status == Status.CONFIRMED:
+        return reservation  # toque duplo no botão
+    if reservation.status != Status.HELD or reservation.expires_at <= now():
+        raise BookingError("O tempo para concluir acabou e o horário foi liberado.", 410)
+    _check_unpaid_limit(db, reservation.client_hash)
+    reservation.nickname = nickname
+    reservation.status = Status.CONFIRMED
+    reservation.expires_at = None
+    db.commit()
+    return reservation
+
+
 def start_pix(db: Session, code: str, nickname: str) -> Reservation:
+    if settings.payment_provider == "none":
+        raise BookingError("O pagamento pelo site está desligado.")
     reservation = get_locked(db, code)
     if reservation.status == Status.AWAITING_PIX:
         return reservation  # toque duplo no botão

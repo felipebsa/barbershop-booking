@@ -60,6 +60,12 @@
   .btn:hover { background: var(--color-red); }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { background: var(--color-mute); }
+  /* data-payment vem de /api/config. Antes disso os dois textos ficam ocultos, sem piscar o errado. */
+  html:not([data-payment]) [data-when] { visibility: hidden; }
+  html:not([data-payment]) [data-when="none"],
+  html[data-payment="none"] [data-when="pix"],
+  html[data-payment="pix"] [data-when="none"] { display: none !important; }
+
   .btn-pix { background: #0b7d73; }
   .btn-pix:hover { background: #075e57; }
   .btn-whatsapp { background: #0f7a3e; }

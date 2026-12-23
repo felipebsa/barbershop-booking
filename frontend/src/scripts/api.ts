@@ -4,13 +4,26 @@ export class ApiError extends Error {
   }
 }
 
+const TOKEN = "painel-token";
+export const saveToken = (token: string) => localStorage.setItem(TOKEN, token);
+export const clearToken = () => localStorage.removeItem(TOKEN);
+
+export type Payment = "none" | "simulated" | "mercadopago";
+
 export async function api<T = void>(path: string, method = "GET", body?: unknown): Promise<T> {
+  const headers: Record<string, string> = {};
+  // O login segue o padrão OAuth2 e vai como formulário. O resto vai em JSON.
+  const isForm = body instanceof URLSearchParams;
+  if (body && !isForm) headers["Content-Type"] = "application/json";
+  const token = localStorage.getItem(TOKEN);
+  if (token && path.startsWith("/admin")) headers.Authorization = `Bearer ${token}`;
+
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
+      headers,
+      body: isForm ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new ApiError("Sem conexão. Confira a internet e tente de novo.", 0);

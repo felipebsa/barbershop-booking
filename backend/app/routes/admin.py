@@ -1,10 +1,6 @@
-import hmac
-import time
-from collections import defaultdict
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from itsdangerous import BadSignature, URLSafeTimedSerializer
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -20,64 +16,21 @@ from app.calendar import (
     monday,
     open_slots,
 )
-from app.config import settings
 from app.database import get_db
 from app.models import Reservation, Service, Slot, Status
-from app.routes.public import client_ip
 from app.schemas import (
     CancelIn,
     CopyIn,
     FillIn,
-    LoginIn,
     MoveIn,
     OwnerBookingIn,
     ServiceIn,
     ServiceOut,
     SlotIn,
 )
+from app.security import get_current_user
 
-COOKIE = "painel"
-MAX_AGE = 60 * 60 * 24 * 30
-# A senha entra no segredo: trocar a senha derruba os logins antigos.
-signer = URLSafeTimedSerializer(settings.session_secret + settings.admin_password, salt="painel")
-failures: dict[str, list[float]] = defaultdict(list)
-
-
-def require_owner(request: Request) -> None:
-    try:
-        signer.loads(request.cookies.get(COOKIE, ""), max_age=MAX_AGE)
-    except BadSignature:
-        raise HTTPException(401, "Entre com a senha do painel.") from None
-
-
-auth = APIRouter(prefix="/api/admin")
-router = APIRouter(prefix="/api/admin", dependencies=[Depends(require_owner)])
-
-
-@auth.post("/login", status_code=204)
-def login(data: LoginIn, request: Request, response: Response) -> None:
-    ip = client_ip(request)
-    recent = [t for t in failures[ip] if t > time.monotonic() - 900]
-    failures[ip] = recent
-    if len(recent) >= 8:
-        raise HTTPException(429, "Muitas tentativas. Espere 15 minutos.")
-    if not hmac.compare_digest(data.password.encode(), settings.admin_password.encode()):
-        recent.append(time.monotonic())
-        raise HTTPException(401, "Senha incorreta.")
-    failures.pop(ip, None)
-    response.set_cookie(
-        COOKIE,
-        signer.dumps("owner"),
-        max_age=MAX_AGE,
-        httponly=True,
-        samesite="strict",
-        secure=request.url.scheme == "https",
-    )
-
-
-@auth.post("/logout", status_code=204)
-def logout(response: Response) -> None:
-    response.delete_cookie(COOKIE)
+router = APIRouter(prefix="/api/admin", dependencies=[Depends(get_current_user)])
 
 
 @router.get("/week")

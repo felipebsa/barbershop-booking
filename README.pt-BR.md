@@ -2,11 +2,11 @@
 
 [English](README.md)
 
-Site de agendamento para barbearia: calendário semanal, horário que só é confirmado depois do pagamento no Pix e painel do dono. A marca da demonstração, Quinta Navalha, é inventada.
+Site de agendamento para barbearia: calendário semanal, horário que duas pessoas não conseguem pegar ao mesmo tempo, pagamento no Pix opcional e painel do dono com login JWT. A marca da demonstração, Quinta Navalha, é inventada.
 
 FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um serviço só: o FastAPI entrega também o site.
 
-**Situação:** testado com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.
+**Situação:** testado sem pagamento e com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.
 
 ## Rodar no computador
 
@@ -16,7 +16,7 @@ docker compose up -d
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env        # preencha ADMIN_PASSWORD e SESSION_SECRET
+cp .env.example .env        # preencha ADMIN_PASSWORD e SECRET_KEY
 alembic upgrade head
 uvicorn app.main:app --reload
 
@@ -36,7 +36,21 @@ Testes: `pytest` dentro de `backend`.
 
 Nome, WhatsApp, endereço, fotos e os prazos de atraso e desistência ficam em `frontend/src/barbearia.ts`. A devolução é sempre decisão do dono: no painel, toque na reserva e escolha cancelar com ou sem devolver o Pix.
 
-## Como a reserva funciona
+## Modos de pagamento
+
+`PAYMENT_PROVIDER` escolhe um deles, e os textos do site acompanham. Para trocar, basta reiniciar.
+
+| Valor | Como funciona |
+|---|---|
+| `none` | A reserva vale assim que o cliente põe o apelido. Ele paga na barbearia. Cada conexão pode ter até 3 horários futuros marcados |
+| `simulated` | Pix de mentira, para testar |
+| `mercadopago` | Pix de verdade, com confirmação automática |
+
+## Login do painel
+
+A conta do dono é criada a partir de `ADMIN_USERNAME` e `ADMIN_PASSWORD` quando o servidor liga, e a senha fica guardada como hash bcrypt. `POST /api/auth/login` devolve um JWT, que vai no cabeçalho `Authorization: Bearer` e vale `TOKEN_EXPIRE_DAYS` dias. Para trocar a senha, mude a variável e reinicie: os tokens antigos param de valer.
+
+## Como a reserva com Pix funciona
 
 | Momento | O que acontece |
 |---|---|
@@ -53,9 +67,9 @@ O bloqueio é feito no PostgreSQL (`SELECT ... FOR UPDATE`), então dois cliques
 1. Crie um projeto a partir deste repositório e adicione um PostgreSQL.
 2. No serviço do site, em Variables:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
-   - `ADMIN_PASSWORD` = senha do painel, com 8 caracteres ou mais
-   - `SESSION_SECRET` = saída de `openssl rand -hex 32`
-   - `PAYMENT_PROVIDER` = `simulated` para testar
+   - `ADMIN_USERNAME` e `ADMIN_PASSWORD` = login do painel, senha com 8 caracteres ou mais
+   - `SECRET_KEY` = saída de `openssl rand -hex 32`
+   - `PAYMENT_PROVIDER` = `none` para começar sem pagamento pelo site
 3. Gere o domínio em Settings > Networking. Deixe uma réplica só.
 
 **Com `simulated`, qualquer pessoa confirma reserva sem pagar.** Não divulgue o link antes de trocar.

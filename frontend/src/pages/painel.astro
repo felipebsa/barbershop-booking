@@ -10,6 +10,10 @@ import { barbearia } from "../barbearia";
     <h1 class="text-4xl">Painel da agenda</h1>
     <form id="login-form" class="grid gap-4">
       <label class="grid gap-2 font-semibold">
+        Usuário
+        <input class="field font-normal" name="username" required autocapitalize="none" spellcheck="false" autocomplete="username" />
+      </label>
+      <label class="grid gap-2 font-semibold">
         Senha
         <input class="field font-normal" name="password" type="password" id="password" required autocomplete="current-password" />
       </label>
@@ -47,7 +51,7 @@ import { barbearia } from "../barbearia";
         <div>
           <h1 id="week-label" class="font-sans! text-xl! font-semibold! tracking-normal!"></h1>
           <p id="summary" class="num mt-1 text-mute"></p>
-          <p class="mt-1 flex flex-wrap gap-x-5 text-mute">
+          <p id="legend" class="mt-1 flex flex-wrap gap-x-5 text-mute">
             <span class="with-icon"><Icon name="pix" class="text-navy" />já pagou</span>
             <span class="with-icon"><Icon name="banknote" class="text-navy" />cobrar no local</span>
           </p>
@@ -94,7 +98,7 @@ import { barbearia } from "../barbearia";
             <option value="12">Por 12 semanas</option>
           </select>
         </label>
-        <button class="btn"><Icon name="check" />Marcar sem Pix</button>
+        <button class="btn"><Icon name="check" />Marcar horário</button>
       </form>
       <button id="slot-close" class="btn btn-line" type="button"><Icon name="lock" />Fechar este horário</button>
 

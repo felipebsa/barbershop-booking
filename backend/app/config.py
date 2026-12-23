@@ -9,11 +9,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
-    admin_password: str = Field(min_length=8)
-    session_secret: str = Field(min_length=32)
+    admin_username: str = Field(default="dono", min_length=3, max_length=40)
+    admin_password: str = Field(min_length=8, max_length=72)  # 72 é o limite do bcrypt
+    secret_key: str = Field(min_length=32)
+    token_expire_days: int = Field(default=7, ge=1, le=90)
 
     # Sem valor padrão de propósito: esquecer esta variável não pode liberar reserva de graça.
-    payment_provider: Literal["simulated", "mercadopago"]
+    # none: sem pagamento pelo site, o cliente paga na barbearia.
+    payment_provider: Literal["none", "simulated", "mercadopago"]
     mp_access_token: str = ""
     mp_webhook_secret: str = ""
     mp_payer_email: str = ""

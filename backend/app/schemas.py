@@ -11,12 +11,19 @@ class HoldIn(BaseModel):
     start: AwareDatetime
 
 
-class PixIn(BaseModel):
+class NicknameIn(BaseModel):
     nickname: Nickname
 
 
-class LoginIn(BaseModel):
-    password: str = Field(max_length=200)
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    model_config = {"from_attributes": True}
 
 
 class ServiceIn(BaseModel):

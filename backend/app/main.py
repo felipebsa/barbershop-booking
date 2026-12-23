@@ -9,8 +9,9 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.booking import BookingError, settle_due
-from app.database import engine
-from app.routes import admin, public
+from app.database import SessionLocal, engine
+from app.routes import admin, auth, public
+from app.security import ensure_owner
 
 logging.basicConfig(level=logging.INFO)
 STATIC = Path(__file__).resolve().parents[1] / "static"  # site pronto do Astro
@@ -26,6 +27,8 @@ def clock(stop: threading.Event) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    with SessionLocal() as db:
+        ensure_owner(db)
     stop = threading.Event()
     thread = threading.Thread(target=clock, args=(stop,), daemon=True)
     thread.start()
@@ -49,7 +52,7 @@ def health():
 
 
 app.include_router(public.router)
-app.include_router(admin.auth)
+app.include_router(auth.router)
 app.include_router(admin.router)
 
 if STATIC.is_dir():
