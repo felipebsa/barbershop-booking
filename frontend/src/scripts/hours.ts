@@ -2,7 +2,7 @@
 import { api } from "./api";
 import { hoursFields, hoursLabel, type Hours } from "./day-hours";
 import { longDay, shortDate } from "./format";
-import { $, button, el, fail, onSecondTap, say } from "./ui";
+import { $, button, el, fail, onSecondTap, saveWith, say } from "./ui";
 import { type Outside, reload, warnOutside } from "./week";
 import { setLabel } from "./icons";
 
@@ -28,7 +28,8 @@ interface Regular {
 const DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const form = $<HTMLFormElement>("hours-form");
 const offForm = $<HTMLFormElement>("off-form");
-const changed = (value: boolean) => ($("hours-save").hidden = !value);
+const save = $<HTMLButtonElement>("hours-save");
+const changed = (value: boolean) => save.disabled || setLabel(save, "check", value ? "Salvar mudanças" : "Salvar");
 
 /** Uma linha por dia. Os campos só aparecem quando o dono quer mudar. */
 const rows = DAYS.map((name) => {
@@ -86,9 +87,7 @@ form.addEventListener("submit", async (event) => {
   const empty = rows.find((row) => row.works.checked && !row.fields.filled());
   if (empty) return say(`${empty.name}: preencha todos os horários.`, { failed: true });
   const data = new FormData(form);
-  const save = form.querySelector<HTMLButtonElement>("#hours-save button")!;
-  save.disabled = true;
-  try {
+  await saveWith(save, "Salvar", async () => {
     const outside = await api<Outside[]>("/admin/schedule", "PUT", {
       slot_minutes: Number(data.get("slot_minutes")),
       weeks_visible: Number(data.get("weeks_visible")),
@@ -98,14 +97,9 @@ form.addEventListener("submit", async (event) => {
         return { weekday, works: row.works.checked, ...(row.works.checked ? hours : { opens: "08:00", closes: "18:00" }) };
       }),
     });
-    changed(false);
-    say("Semana salva. A agenda já mudou.");
     if (outside.length) warnOutside(outside);
     await reload();
-  } catch (error) {
-    fail(error);
-  }
-  save.disabled = false;
+  });
 });
 
 // Folgas

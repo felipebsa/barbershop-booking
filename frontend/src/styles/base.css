@@ -60,6 +60,7 @@
   .btn:hover { background: var(--color-red); }
   .btn:active { transform: scale(0.98); }
   .btn:disabled { background: var(--color-mute); }
+  .btn.done { background: #0b7d73; }
   /* data-payment vem de /api/config. Antes disso os dois textos ficam ocultos, sem piscar o errado. */
   html:not([data-payment]) [data-when] { visibility: hidden; }
   html:not([data-payment]) [data-when="none"],
@@ -118,8 +119,9 @@
     background: white;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    transition: background 0.15s, color 0.15s;
+    transition: background 0.15s, color 0.15s, transform 0.15s;
   }
+  .slot:active:not(:disabled) { transform: scale(0.96); }
   .slot:not(:disabled):hover, .slot[aria-busy="true"] { background: var(--color-red); color: white; }
   .slot:disabled:not([aria-busy="true"]) {
     background: transparent;
@@ -149,6 +151,11 @@
     font-weight: 700;
     border-radius: 50%;
   }
+  /* O que estava escondido aparece deslizando de leve. */
+  .appear { transition: opacity 0.2s, transform 0.2s var(--ease-out); }
+  @starting-style { .appear { opacity: 0; transform: translateY(-6px); } }
+  .pop { animation: pop 0.4s var(--ease-out); }
+  @keyframes pop { from { opacity: 0; transform: scale(0.5); } }
   .waiting { animation: turn 3s var(--ease-out) infinite; }
   @keyframes turn { 60%, 100% { transform: rotate(180deg); } }
 
@@ -161,9 +168,9 @@
     border: 2px solid currentColor;
     border-radius: 50%;
   }
-  .choice .icon { width: 1.1rem; height: 1.1rem; stroke-width: 4; color: white; visibility: hidden; }
+  .choice .icon { width: 1.1rem; height: 1.1rem; stroke-width: 4; color: white; transform: scale(0); transition: transform 0.2s var(--ease-out); }
   :checked ~ .choice { background: var(--color-red); border-color: var(--color-red); }
-  :checked ~ .choice .icon { visibility: visible; }
+  :checked ~ .choice .icon { transform: none; }
 
   /* Painel deslizante */
   .sheet {

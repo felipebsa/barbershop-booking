@@ -47,7 +47,7 @@ import { barbearia } from "../barbearia";
         <button id="hint-cancel" class="link with-icon py-2 font-semibold"><Icon name="x" />Desistir</button>
       </div>
       <p id="refunds" class="mb-4 rounded-sm bg-red px-4 py-3 font-semibold text-white" hidden></p>
-      <section id="warn" class="mb-4 rounded-sm bg-white p-4" aria-labelledby="warn-text" hidden>
+      <section id="warn" class="appear mb-4 rounded-sm bg-white p-4" aria-labelledby="warn-text" hidden>
         <h2 id="warn-text" class="font-sans! text-lg! font-semibold! leading-snug! tracking-normal!"></h2>
         <ul id="warn-list" class="mt-2"></ul>
         <button id="warn-close" class="btn mt-4 w-full sm:w-auto"><Icon name="check" />Já resolvi</button>
@@ -112,7 +112,7 @@ import { barbearia } from "../barbearia";
             <label><input type="radio" name="weeks_visible" value="4" />4 semanas</label>
           </div>
         </fieldset>
-        <div id="hours-save" hidden><button class="btn w-full sm:w-auto"><Icon name="check" />Salvar mudanças</button></div>
+        <button id="hours-save" class="btn sm:justify-self-start"><Icon name="check" />Salvar</button>
       </form>
 
       <section class="mt-12" aria-labelledby="off-title">
@@ -206,12 +206,12 @@ import { barbearia } from "../barbearia";
       <button id="day-usual" class="option" type="button"><Icon name="undo-2" /><span></span></button>
       <button id="day-off" class="option" type="button"><Icon name="calendar-off" /><span>Não atender neste dia</span></button>
       <button id="day-other" class="option" type="button" aria-expanded="false" aria-controls="day-form"><Icon name="clock" /><span></span></button>
-      <form id="day-form" class="grid gap-4 pb-3" hidden>
+      <form id="day-form" class="appear grid gap-4 pb-3" hidden>
         <div id="day-hours"></div>
         <button class="btn"><Icon name="check" />Salvar só neste dia</button>
       </form>
       <button id="day-extra" class="option" type="button" aria-expanded="false" aria-controls="extra-form"><Icon name="clock-plus" /><span>Abrir mais um horário</span></button>
-      <form id="extra-form" class="grid grid-cols-[1fr_auto] items-end gap-3 pb-3" hidden>
+      <form id="extra-form" class="appear grid grid-cols-[1fr_auto] items-end gap-3 pb-3" hidden>
         <label class="grid gap-2 font-semibold">Começa às<input class="field font-normal" type="time" name="time" required /></label>
         <button class="btn"><Icon name="check" />Abrir</button>
       </form>
@@ -288,6 +288,7 @@ import { barbearia } from "../barbearia";
     font-size: 0.875rem;
     font-weight: 600;
     color: #a9b0b3;
+    transition: color 0.2s, box-shadow 0.2s;
   }
   #nav button[aria-pressed="true"] { color: white; box-shadow: inset 0 3px var(--color-red); }
   #notice:not(:popover-open) { display: none; }
@@ -310,6 +311,8 @@ import { barbearia } from "../barbearia";
     font-weight: 600;
     line-height: 1.3;
   }
+  #notice { transition: transform 0.25s var(--ease-out), opacity 0.25s; }
+  @starting-style { #notice:popover-open { opacity: 0; transform: translateY(1rem); } }
   #notice.failed { background: var(--color-red); }
   #notice button { min-height: 3rem; flex: none; text-decoration: underline; text-underline-offset: 0.25em; }
   #hint {
@@ -378,7 +381,7 @@ import { barbearia } from "../barbearia";
     line-height: 1.25;
     border-radius: 4px;
     font-variant-numeric: tabular-nums;
-    transition: background 0.15s, color 0.15s;
+    transition: background 0.15s, color 0.15s, transform 0.15s;
   }
   .cell > span { min-width: 0; }
   .cell b, .cell small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -450,7 +453,7 @@ import { barbearia } from "../barbearia";
     #nav { position: static; display: flex; gap: 1.5rem; padding: 0; }
     #nav button { flex-direction: row; gap: 0.6em; min-height: 3.25rem; font-size: 1.0625rem; }
     #nav button[aria-pressed="true"] { box-shadow: inset 0 -3px var(--color-red); }
-    #notice { inset: auto auto 1.5rem 50%; transform: translateX(-50%); min-width: 24rem; }
+    #notice { inset: auto auto 1.5rem 50%; translate: -50% 0; min-width: 24rem; }
     #hint { display: flex; align-items: center; justify-content: space-between; margin: -1.5rem -2rem 1rem; padding-inline: 2rem; }
     #hint[hidden] { display: none; }
     .strip { width: auto; min-width: 24rem; }

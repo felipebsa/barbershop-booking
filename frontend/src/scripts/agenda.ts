@@ -1,5 +1,6 @@
 import { api, ApiError, type Payment, type Reservation, type Service } from "./api";
 import { icon } from "./icons";
+import { slideIn } from "./motion";
 import { openReservation, resumeReservation } from "./checkout";
 import {
   addDays, dayNumber, dayOf, longDay, minutes, money, relativeDay, timeOf, weekdayShort, weekDays, weekLabel,
@@ -103,8 +104,10 @@ function renderWeek() {
       tab.setAttribute("aria-label", `${longDay(day)}, ${count} livres`);
       tab.innerHTML = `<span class="text-sm">${weekdayShort(day)}</span><span class="num text-lg font-semibold">${dayNumber(day)}</span>`;
       tab.addEventListener("click", () => {
+        const direction = day.localeCompare(activeDay);
         activeDay = day;
         renderWeek();
+        slideIn(grid, direction);
       });
       return tab;
     }),
@@ -177,7 +180,7 @@ async function pick(start: string, button: HTMLButtonElement) {
 
 const go = (days: number) => () => {
   say("");
-  loadWeek(addDays(week.week, days)).catch((error) => say(error.message));
+  loadWeek(addDays(week.week, days)).then(() => slideIn(grid, days)).catch((error) => say(error.message));
 };
 previous.addEventListener("click", go(-7));
 next.addEventListener("click", go(7));

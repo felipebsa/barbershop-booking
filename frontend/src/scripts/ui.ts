@@ -1,6 +1,7 @@
 // Peças que todas as telas do painel usam.
 import { ApiError, clearToken } from "./api";
-import { icon } from "./icons";
+import { icon, setLabel } from "./icons";
+import { fadeIn } from "./motion";
 
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -34,7 +35,7 @@ export function say(message: string, options: { failed?: boolean; undo?: () => v
   clearTimeout(timer);
   timer = window.setTimeout(hideNotice, undoAction ? 10_000 : 6000);
 }
-function hideNotice() {
+export function hideNotice() {
   const notice = $("notice");
   if (notice.matches(":popover-open")) notice.hidePopover();
 }
@@ -59,7 +60,10 @@ export function fail(error: unknown) {
 export function openTab(name: string) {
   for (const tab of document.querySelectorAll<HTMLElement>("[data-tab]")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.tab === name));
-    $(`tab-${tab.dataset.tab}`).hidden = tab.dataset.tab !== name;
+    const page = $(`tab-${tab.dataset.tab}`);
+    const opening = page.hidden && tab.dataset.tab === name;
+    page.hidden = tab.dataset.tab !== name;
+    if (opening) fadeIn(page);
   }
   scrollTo(0, 0);
 }
@@ -75,6 +79,26 @@ for (const dialog of document.querySelectorAll("dialog")) {
     const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
     if (!inside && event.detail) dialog.close();
   });
+}
+
+/** Salva mostrando o andamento no próprio botão: Salvando, depois Salvo. */
+export async function saveWith(button: HTMLButtonElement, label: string, action: () => Promise<void>) {
+  let saved = false;
+  button.disabled = true;
+  setLabel(button, "timer", "Salvando");
+  try {
+    await action();
+    saved = true;
+    button.classList.add("done");
+    setLabel(button, "circle-check", "Salvo");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  } catch (error) {
+    fail(error);
+  }
+  button.classList.remove("done");
+  setLabel(button, "check", label);
+  button.disabled = false;
+  return saved;
 }
 
 /** Ações que não têm volta pedem um segundo toque. */
