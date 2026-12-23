@@ -1,5 +1,5 @@
 import hashlib
-from datetime import date, timedelta
+from datetime import timedelta
 
 import segno
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,6 +16,7 @@ from models.slot import Kind, Slot
 from routes.auth import client_ip
 from schedule import get_schedule, local, monday, visible_until, week_bounds
 from schemas.reservation import SchemaCustomer, SchemaHold, SchemaReservationResponse
+from schemas.schedule import Day
 from schemas.service import SchemaServiceResponse
 
 router = APIRouter(prefix="/api")
@@ -59,7 +60,7 @@ def config(db: Session = Depends(get_db)):
 
 
 @router.get("/week")
-def week(start: date | None = None, db: Session = Depends(get_db)):
+def week(start: Day | None = None, db: Session = Depends(get_db)):
     """Horários da semana. Só diz se está livre, nunca quem reservou."""
     first_allowed = booking.now() + timedelta(minutes=settings.lead_minutes)
     visible = (

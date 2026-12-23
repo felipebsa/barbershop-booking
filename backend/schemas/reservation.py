@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, AwareDatetime, BaseModel, Field, StringConstraints
 
-Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
+Nickname = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40, pattern=r"^[^\x00]*$")]
 
 
 def whatsapp(text: str) -> str:
