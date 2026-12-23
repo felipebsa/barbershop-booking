@@ -42,6 +42,7 @@ def present(reservation: Reservation) -> SchemaReservationResponse:
         pix_qr=segno.make(reservation.pix_code, error="m").svg_data_uri(border=2, scale=4)
         if show_pix
         else None,
+        can_cancel=booking.client_can_cancel(reservation),
     )
 
 
@@ -116,6 +117,12 @@ def show(code: str, db: Session = Depends(get_db)) -> SchemaReservationResponse:
     if not reservation:
         raise HTTPException(404, "Reserva não encontrada.")
     return present(reservation)
+
+
+@router.post("/reservations/{code}/cancel")
+def cancel(code: str, db: Session = Depends(get_db)) -> SchemaReservationResponse:
+    """O cliente desmarca. O código secreto da reserva só existe no aparelho dele."""
+    return present(booking.cancel_by_client(db, code))
 
 
 @router.delete("/reservations/{code}", status_code=204)

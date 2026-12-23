@@ -22,7 +22,10 @@ from schedule import now
 log = logging.getLogger("booking")
 
 MAX_OPEN_PER_CLIENT = 5  # vários celulares podem dividir o mesmo IP da operadora
-MAX_UNPAID_PER_CLIENT = 3  # sem pagamento, nada impediria alguém de encher a agenda
+# Sem pagamento, nada impediria alguém de encher a agenda. O limite da conexão é maior porque os
+# clientes no Wi-Fi da barbearia dividem o mesmo endereço.
+MAX_UNPAID_PER_PHONE = 3
+MAX_UNPAID_PER_CONNECTION = 10
 CANCEL_RETRY = timedelta(minutes=2)
 CHARGE_LIFETIME = timedelta(minutes=35)  # 30 do Mercado Pago e uma folga
 
@@ -221,22 +224,22 @@ def get_locked(db: Session, code: str) -> Reservation:
 
 
 def _check_unpaid_limit(db: Session, client_hash: str, phone: str | None = None) -> None:
-    same_person = Reservation.client_hash == client_hash
+    limits = [(Reservation.client_hash == client_hash, MAX_UNPAID_PER_CONNECTION, "nesta conexão")]
     if phone:
-        same_person = or_(same_person, Reservation.phone == phone)
-    upcoming = db.scalar(
-        select(func.count()).where(
-            same_person,
-            Reservation.status == Status.CONFIRMED,
-            Reservation.paid_at.is_(None),
-            Reservation.start_at > now(),
+        limits.append((Reservation.phone == phone, MAX_UNPAID_PER_PHONE, "com este WhatsApp"))
+    for same_person, limit, where in limits:
+        upcoming = db.scalar(
+            select(func.count()).where(
+                same_person,
+                Reservation.status == Status.CONFIRMED,
+                Reservation.paid_at.is_(None),
+                Reservation.start_at > now(),
+            )
         )
-    )
-    if upcoming >= MAX_UNPAID_PER_CLIENT:
-        raise BookingError(
-            f"Já há {upcoming} horários marcados por você ou nesta conexão. Fale com a barbearia para marcar mais.",
-            429,
-        )
+        if upcoming >= limit:
+            raise BookingError(
+                f"Já há {upcoming} horários marcados {where}. Fale com a barbearia para marcar mais.", 429
+            )
 
 
 def confirm_without_payment(db: Session, code: str, nickname: str, phone: str) -> Reservation:
@@ -305,6 +308,32 @@ def cancel_by_owner(db: Session, code: str, refund: bool) -> Reservation:
         _refund(reservation)
     else:
         reservation.status = Status.CANCELED
+    db.commit()
+    schedule.sync(db)
+    return reservation
+
+
+def client_can_cancel(reservation: Reservation) -> bool:
+    """Sem pagamento, até a hora marcada: horário vago avisado em cima ainda é melhor que falta."""
+    if reservation.status != Status.CONFIRMED:
+        return False
+    notice = timedelta(hours=settings.cancel_hours) if reservation.paid_at else timedelta()
+    return reservation.start_at - now() > notice
+
+
+def cancel_by_client(db: Session, code: str) -> Reservation:
+    reservation = get_locked(db, code)
+    if reservation.client_canceled_at:
+        return reservation  # toque duplo no botão
+    if not client_can_cancel(reservation):
+        raise BookingError("Não dá mais para desmarcar por aqui. Fale com a barbearia.")
+    release_slots(db, reservation)
+    if reservation.paid_at:
+        _refund(reservation)
+    else:
+        reservation.status = Status.CANCELED
+    reservation.client_canceled_at = now()
+    reservation.notified_at = None  # o dono recebe um aviso novo
     db.commit()
     schedule.sync(db)
     return reservation

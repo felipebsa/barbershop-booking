@@ -74,7 +74,7 @@ The settings become slots for the next 13 weeks, and the server checks this ever
 
 ## New booking alerts
 
-**Avisar neste aparelho** (alert me on this device) in the dashboard turns on notifications (Web Push, free, no app). Each booking made on the site is announced once, with the dashboard open or closed. It needs HTTPS, and on iPhone the dashboard must be added to the Home Screen first. Logging out or changing the password turns alerts off. The alert key comes from `SECRET_KEY`: if it changes, turn alerts on again.
+**Avisar neste aparelho** (alert me on this device) in the dashboard turns on notifications (Web Push, free, no app). Each booking made or cancelled by the customer on the site is announced once, with the dashboard open or closed. It needs HTTPS, and on iPhone the dashboard must be added to the Home Screen first. Logging out or changing the password turns alerts off. The alert key comes from `SECRET_KEY`: if it changes, turn alerts on again.
 
 ## Payment modes
 
@@ -82,7 +82,7 @@ The settings become slots for the next 13 weeks, and the server checks this ever
 
 | Value | How it works |
 |---|---|
-| `none` | The booking is confirmed right after the nickname and WhatsApp number. The customer pays at the shop. Each connection can have up to 3 upcoming bookings |
+| `none` | The booking is confirmed right after the nickname and WhatsApp number. The customer pays at the shop. Each WhatsApp number can have up to 3 upcoming bookings, and each connection up to 10 |
 | `simulated` | Fake Pix, for testing |
 | `mercadopago` | Real Pix, confirmed automatically |
 

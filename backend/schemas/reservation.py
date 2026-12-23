@@ -41,6 +41,7 @@ class SchemaReservationResponse(BaseModel):
     seconds_left: int | None
     pix_code: str | None
     pix_qr: str | None
+    can_cancel: bool
 
 
 class SchemaOwnerBooking(BaseModel):

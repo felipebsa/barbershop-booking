@@ -19,8 +19,8 @@ def no_payment(monkeypatch):
     monkeypatch.setattr(pix, "provider", pix.DisabledPix())
 
 
-def confirm(client, code, nickname="Zé"):
-    return client.post(f"/api/reservations/{code}/confirm", json={"nickname": nickname, "phone": PHONE})
+def confirm(client, code, nickname="Zé", phone=PHONE):
+    return client.post(f"/api/reservations/{code}/confirm", json={"nickname": nickname, "phone": phone})
 
 
 def test_booking_is_confirmed_without_pix(client, owner, no_payment, agenda):
@@ -49,11 +49,20 @@ def test_simultaneous_clicks_have_one_winner(client, no_payment, agenda):
     assert codes.count(201) == 1
 
 
-def test_one_client_cannot_fill_the_schedule(client, no_payment, agenda):
+def test_one_phone_cannot_fill_the_schedule(client, no_payment, agenda):
     held = [hold(client, start).json()["code"] for start in agenda]  # segura os quatro de uma vez
     assert [confirm(client, code).status_code for code in held] == [200, 200, 200, 429]
-    client.delete(f"/api/reservations/{held[3]}")
-    assert hold(client, agenda[3]).status_code == 429
+    # Outra pessoa no mesmo Wi-Fi consegue marcar.
+    assert confirm(client, held[3], phone="11987654321").status_code == 200
+
+
+def test_one_connection_has_a_limit_too(client, no_payment, monkeypatch, agenda):
+    monkeypatch.setattr(booking, "MAX_UNPAID_PER_CONNECTION", 2)
+    held = [hold(client, start).json()["code"] for start in agenda]
+    phones = [f"1198765432{i}" for i in range(3)]
+    assert [confirm(client, c, phone=p).status_code for c, p in zip(held, phones)] == [200, 200, 429]
+    client.delete(f"/api/reservations/{held[2]}")
+    assert hold(client, agenda[2]).status_code == 429
 
 
 def test_free_confirmation_is_refused_when_pix_is_on(client, agenda):
