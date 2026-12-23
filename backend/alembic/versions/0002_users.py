@@ -13,7 +13,7 @@ def upgrade() -> None:
         "users",
         sa.Column("id", sa.Integer, primary_key=True),
         sa.Column("username", sa.String(40), nullable=False, unique=True),
-        sa.Column("password_hash", sa.String(100), nullable=False),
+        sa.Column("pass_hash", sa.String(100), nullable=False),
         sa.Column("token_version", sa.Integer, nullable=False),
     )
 

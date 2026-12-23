@@ -5,9 +5,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import update
 
-from app import booking, pix
-from app.config import settings
-from app.models import Reservation
+import booking
+import pix
+from config import settings
+from models.reservation import Reservation
 
 from tests.test_booking import expire, free, hold, hold_and_pix, status
 

@@ -3,9 +3,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from jose import jwt
 
-from app.config import settings
-from app.routes import admin
-from app.security import ensure_owner
+from config import settings
+from routes import agenda, schedule, service
+from routes.auth import ensure_owner
 
 
 def login(client, password="senha-de-teste", username="dono", **kwargs):
@@ -29,10 +29,10 @@ def test_login_returns_a_working_token(client):
 
 
 def test_every_admin_route_requires_a_token(client):
-    routes = admin.router.routes
-    assert len(routes) >= 10
+    routes = [r for router in (agenda.router, schedule.router, service.router) for r in router.routes]
+    assert len(routes) >= 12
     for route in routes:
-        path = route.path.replace("{day}", "2027-01-04").replace("{service_id}", "1")
+        path = route.path.replace("{day_off_id}", "1").replace("{service_id}", "1")
         for method in route.methods:
             assert client.request(method, path, json={}).status_code == 401, (method, path)
 

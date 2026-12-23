@@ -3,8 +3,10 @@ from datetime import timedelta
 
 from sqlalchemy import select, update
 
-from app import booking, pix
-from app.models import Reservation, Slot, Status
+import booking
+import pix
+from models.reservation import Reservation, Status
+from models.slot import Slot
 
 
 def hold(client, start, service_id=1):

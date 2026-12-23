@@ -7,9 +7,9 @@ import httpx
 import pytest
 from sqlalchemy import select
 
-from app import pix
-from app.config import settings
-from app.models import Reservation
+import pix
+from config import settings
+from models.reservation import Reservation
 
 from tests.test_booking import hold_and_pix
 

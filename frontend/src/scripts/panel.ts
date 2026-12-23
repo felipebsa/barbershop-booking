@@ -1,3 +1,4 @@
+import { loadHours, reloadDaysOff } from "./hours";
 import { api, ApiError, clearToken, saveToken, type Service } from "./api";
 import { icon, setLabel } from "./icons";
 import { addDays, dayNumber, dayOf, longDay, money, timeOf, weekdayShort, weekDays, weekLabel } from "./format";
@@ -15,6 +16,7 @@ interface Booking {
 interface Slot {
   start: string;
   end: string;
+  closed: boolean;
   reservation: Booking | null;
 }
 interface Week {
@@ -22,16 +24,23 @@ interface Week {
   now: string;
   slot_minutes: number;
   slots: Slot[];
+  days_off: DayOff[];
   refunds_pending: { nickname: string; price_cents: number; start: string }[];
+}
+
+interface DayOff {
+  id: number;
+  start_date: string;
+  end_date: string;
+}
+interface Outside {
+  nickname: string;
+  start: string;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const slotSheet = $<HTMLDialogElement>("slot-sheet");
-const fillSheet = $<HTMLDialogElement>("fill-sheet");
-const copySheet = $<HTMLDialogElement>("copy-sheet");
 const bookForm = $<HTMLFormElement>("book-form");
-const fillForm = $<HTMLFormElement>("fill-form");
-const copyForm = $<HTMLFormElement>("copy-form");
 const edit = $<HTMLButtonElement>("edit");
 
 let week: Week;
@@ -43,7 +52,7 @@ let moving: Booking | null = null;
 let request = 0;
 let noticeTimer = 0;
 
-function say(message: string, failed = false) {
+export function say(message: string, failed = false) {
   const notice = $("notice");
   notice.textContent = message;
   notice.hidden = false;
@@ -51,6 +60,19 @@ function say(message: string, failed = false) {
   clearTimeout(noticeTimer);
   noticeTimer = window.setTimeout(() => (notice.hidden = true), 6000);
 }
+
+/** Reservas que ficaram fora dos horários novos. Fica na tela até o dono dizer que avisou. */
+export function warnOutside(outside: Outside[]) {
+  if (!outside.length) return;
+  const names = outside.map((o) => `${o.nickname} (${dayNumber(dayOf(o.start))}/${o.start.slice(5, 7)} às ${timeOf(o.start)})`);
+  $("warn-text").textContent =
+    `${outside.length === 1 ? "Uma reserva continua marcada" : `${outside.length} reservas continuam marcadas`} fora dos novos horários: ` +
+    `${names.join(", ")}. Combine com o cliente e, na Agenda, mude ou cancele.`;
+  $("warn").hidden = false;
+}
+$("warn-close").addEventListener("click", () => ($("warn").hidden = true));
+
+export const reloadWeek = () => load(week.week).catch(fail);
 
 function show(logged: boolean) {
   $("login").hidden = logged;
@@ -68,7 +90,7 @@ async function run(action: () => Promise<unknown>, done?: string) {
   await load(week?.week).catch(fail);
 }
 
-function fail(error: unknown) {
+export function fail(error: unknown) {
   if (error instanceof ApiError && error.status === 401) {
     clearToken();
     show(false);
@@ -125,7 +147,7 @@ function slotCell(slot: Slot) {
   const booking = slot.reservation;
   const past = slot.start < week.now ? " past" : "";
   if (!booking) {
-    if (past) return cell(time, "", `free${past}`);
+    if (past) return cell(time, "", `free${past}`, editing || moving ? undefined : () => openSlot(slot));
     if (moving) {
       const { code } = moving;
       return cell(time, "mudar para cá", "free", () => {
@@ -136,13 +158,16 @@ function slotCell(slot: Slot) {
     if (editing) return cell(time, "aberto", "free", () => toggle(slot.start, false), "lock-open");
     return cell(time, "livre", "free", () => openSlot(slot));
   }
+  if (booking.status === "no_show") {
+    return cell(time, `${booking.nickname}, não veio`, "free past", editing || moving ? undefined : () => openSlot(slot), "user-round-x");
+  }
   if (booking.status !== "confirmed") return cell(time, "pagando agora", "held", undefined, "hourglass");
   const kind = `booked${booking.paid ? "" : " unpaid"}${past}`;
   return cell(time, booking.nickname!, kind, editing || moving ? undefined : () => openSlot(slot), booking.paid ? "pix" : "banknote");
 }
 
 const toggle = (start: string, open: boolean) =>
-  run(() => api("/admin/slots", "PUT", { start, open, minutes: week.slot_minutes }));
+  run(() => api("/admin/slots", "PUT", { start, open }));
 
 function render() {
   const today = dayOf(week.now);
@@ -154,7 +179,7 @@ function render() {
     week.slots.filter((s) => s.reservation?.status === "confirmed").map((s) => [s.reservation!.code, s.reservation!]),
   );
   const paid = [...booked.values()].filter((b) => b.paid).reduce((sum, b) => sum + b.price_cents, 0);
-  const free = week.slots.filter((s) => !s.reservation && s.start > week.now).length;
+  const free = week.slots.filter((s) => !s.reservation && !s.closed && s.start > week.now).length;
   $("summary").textContent =
     `${booked.size} ${booked.size === 1 ? "marcado" : "marcados"}, ${free} ${free === 1 ? "livre" : "livres"}` + (paid ? `, ${money(paid)} pagos no Pix` : "");
   $("legend").hidden = !booked.size;
@@ -206,22 +231,16 @@ function render() {
       if (day === today) title.classList.add("text-red");
       column.append(title);
 
-      if (editing) {
-        const close = document.createElement("button");
-        close.className = "link with-icon mb-3 py-2 disabled:invisible";
-        setLabel(close, "lock", "Fechar o dia");
-        close.disabled = !slots.some((slot) => !slot.reservation && slot.start > week.now);
-        close.addEventListener("click", () =>
-          run(() => api(`/admin/days/${day}`, "DELETE"), `Horários livres de ${longDay(day)} fechados.`),
-        );
-        column.append(close);
-      }
+      const off = week.days_off.find((d) => d.start_date <= day && day <= d.end_date);
+      if (editing) column.append(dayButton(day, off, slots));
 
       const cells = document.createElement("div");
       cells.className = "cells";
-      const entries: [string, HTMLElement][] = slots.map((slot) => [timeOf(slot.start), slotCell(slot)]);
+      const entries: [string, HTMLElement][] = slots
+        .filter((slot) => !slot.closed)
+        .map((slot) => [timeOf(slot.start), slotCell(slot)]);
       if (editing) {
-        for (const time of closedTimes(slots)) {
+        for (const time of [...closedTimes(slots), ...slots.filter((s) => s.closed).map((s) => timeOf(s.start))]) {
           const start = `${day}T${time}:00${offset}`;
           if (start > week.now) entries.push([time, cell(time, "fechado", "closed", () => toggle(start, true), "lock")]);
         }
@@ -229,7 +248,7 @@ function render() {
       entries.sort(([a], [b]) => a.localeCompare(b));
       cells.append(...entries.map(([, element]) => element));
       if (!entries.length) {
-        cells.innerHTML = `<p class="py-2 text-mute">${day < today ? "Sem horários" : "Fechado"}</p>`;
+        cells.innerHTML = `<p class="py-2 text-mute">${off ? "Folga" : day < today ? "Sem horários" : "Fechado"}</p>`;
       }
       column.append(cells);
       return column;
@@ -237,10 +256,40 @@ function render() {
   );
 }
 
+/** No modo de edição: folga em um toque, ou volta atrás. */
+function dayButton(day: string, off: DayOff | undefined, slots: Slot[]) {
+  const button = document.createElement("button");
+  button.className = "link with-icon mb-3 py-2 disabled:invisible";
+  if (off && off.start_date === off.end_date) {
+    setLabel(button, "lock-open", "Abrir o dia");
+    button.addEventListener("click", () =>
+      run(async () => {
+        await api(`/admin/days-off/${off.id}`, "DELETE");
+        await reloadDaysOff();
+      }, `${longDay(day)} voltou para a agenda.`),
+    );
+  } else if (off) {
+    setLabel(button, "calendar-off", "Ver folga");
+    button.addEventListener("click", () => openTab("hours"));
+  } else {
+    setLabel(button, "lock", "Fechar o dia");
+    button.disabled = !slots.some((slot) => !slot.reservation && slot.start > week.now);
+    button.addEventListener("click", () =>
+      run(async () => {
+        const outside = await api<Outside[]>("/admin/days-off", "POST", { start_date: day, end_date: day });
+        warnOutside(outside);
+        await reloadDaysOff();
+      }, `Folga em ${longDay(day)}.`),
+    );
+  }
+  return button;
+}
+
 function openSlot(slot: Slot) {
   selected = slot;
   const booking = slot.reservation;
-  $("slot-title").textContent = booking ? booking.nickname! : "Horário livre";
+  const past = slot.start < week.now;
+  $("slot-title").textContent = booking ? booking.nickname! : past ? "Anotar atendimento" : "Horário livre";
   const rows: [string, string][] = [
     [longDay(dayOf(slot.start)), `${timeOf(booking?.start ?? slot.start)} às ${timeOf(booking?.end ?? slot.end)}`],
   ];
@@ -260,14 +309,20 @@ function openSlot(slot: Slot) {
   );
   bookForm.reset();
   bookForm.hidden = !!booking;
-  $("slot-close").hidden = !!booking;
-  $("slot-move").hidden = !booking;
+  $("book-weeks").hidden = past;
+  $("book-submit").textContent = past ? "Anotar" : "Marcar horário";
+  $("slot-close").hidden = !!booking || past;
+  $("slot-move").hidden = !booking || past;
+  const missed = $("slot-missed");
+  missed.hidden = !booking || !past;
+  setLabel(missed, booking?.status === "no_show" ? "check" : "user-round-x", booking?.status === "no_show" ? "Veio, sim" : "Não veio");
   const cancel = $("slot-cancel");
-  cancel.hidden = !booking;
+  const cancelable = booking?.status === "confirmed" && (!past || booking.paid);
+  cancel.hidden = !cancelable;
   cancel.dataset.sure = "";
   setLabel(cancel, booking?.paid ? "undo-2" : "x", booking?.paid ? "Cancelar e devolver o Pix" : "Cancelar reserva");
   const keep = $("slot-keep");
-  keep.hidden = !booking?.paid;
+  keep.hidden = !cancelable || !booking.paid;
   keep.dataset.sure = "";
   setLabel(keep, "x", "Cancelar sem devolver");
   bookForm.service_id.replaceChildren(
@@ -298,13 +353,22 @@ bookForm.addEventListener("submit", (event) => {
     say(
       missed.length
         ? `${nickname} marcado, menos em ${missed.join(", ")}: o horário está fechado ou ocupado.`
-        : `${nickname} marcado.`,
+        : `${nickname} ${selected.start < week.now ? "anotado" : "marcado"}.`,
     );
   });
 });
 $("slot-close").addEventListener("click", () => {
   slotSheet.close();
   toggle(selected.start, false);
+});
+$("slot-missed").addEventListener("click", () => {
+  slotSheet.close();
+  const { code, status, nickname } = selected.reservation!;
+  const came = status === "no_show";
+  run(
+    () => api(`/admin/reservations/${code}/attendance`, "POST", { came }),
+    came ? `${nickname} voltou para a contagem de serviços feitos.` : `Falta anotada. ${nickname} saiu da contagem de serviços feitos.`,
+  );
 });
 $("slot-move").addEventListener("click", () => {
   slotSheet.close();
@@ -338,52 +402,35 @@ edit.addEventListener("click", () => {
   render();
 });
 
-const DAYS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
-$("fill-days").innerHTML = DAYS.map(
-  (day, index) =>
-    `<label class="grid min-h-12 cursor-pointer place-items-center rounded-sm bg-paper has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-red">
-      <input class="sr-only" type="checkbox" name="weekdays" value="${index}" ${index < 6 ? "checked" : ""} />${day}</label>`,
-).join("");
-$("open-fill").addEventListener("click", () => {
-  fillForm.minutes.value = week.slot_minutes;
-  fillSheet.showModal();
-});
-fillForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const data = new FormData(fillForm);
-  const weekdays = data.getAll("weekdays").map(Number);
-  fillSheet.close();
-  if (!weekdays.length) return say("Escolha pelo menos um dia.", true);
-  run(
-    () =>
-      api("/admin/week/fill", "POST", {
-        week: week.week,
-        weekdays,
-        start: data.get("start"),
-        end: data.get("end"),
-        break_start: data.get("break_start") || null,
-        break_end: data.get("break_end") || null,
-        minutes: Number(data.get("minutes")),
-      }),
-    "Horários abertos.",
-  );
-});
-$("open-copy").addEventListener("click", () => copySheet.showModal());
-copyForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const weeks = Number(new FormData(copyForm).get("weeks"));
-  copySheet.close();
-  run(
-    () => api("/admin/week/copy", "POST", { week: week.week, weeks }),
-    weeks === 1 ? "A próxima semana ficou igual a esta." : `As próximas ${weeks} semanas ficaram iguais a esta.`,
-  );
-});
-
 for (const button of document.querySelectorAll("[data-dismiss]")) {
   button.addEventListener("click", () => button.closest("dialog")!.close());
 }
 $("previous").addEventListener("click", () => load(addDays(week.week, -7)).catch(fail));
 $("next").addEventListener("click", () => load(addDays(week.week, 7)).catch(fail));
+
+interface Done {
+  today: number;
+  week: number;
+  month: number;
+  total: number;
+  month_by_service: { name: string; count: number }[];
+}
+
+async function loadDone() {
+  const done = await api<Done>("/admin/services/done");
+  const boxes: [string, number][] = [["Hoje", done.today], ["Na semana", done.week], ["No mês", done.month], ["Desde o começo", done.total]];
+  $("done").replaceChildren(
+    ...boxes.map(([label, count]) => {
+      const box = document.createElement("div");
+      box.className = "flex flex-col-reverse justify-end gap-1 bg-paper py-4 pr-4";
+      box.innerHTML = `<dt class="text-mute">${label}</dt><dd class="num font-display text-4xl leading-none">${count}</dd>`;
+      return box;
+    }),
+  );
+  $("done-services").textContent = done.month_by_service.length
+    ? `Neste mês: ${done.month_by_service.map((s) => `${s.name} ${s.count}`).join(", ")}.`
+    : "Conta sozinho: cada reserva entra aqui depois que o horário termina.";
+}
 
 function renderServices() {
   $("services").replaceChildren(...services.map(serviceForm));
@@ -431,13 +478,15 @@ $("add-service").addEventListener("click", () => {
   form.querySelector("input")!.focus();
 });
 
+function openTab(name: string) {
+  for (const tab of document.querySelectorAll<HTMLElement>("[data-tab]")) {
+    tab.setAttribute("aria-pressed", String(tab.dataset.tab === name));
+    $(`tab-${tab.dataset.tab}`).hidden = tab.dataset.tab !== name;
+  }
+  if (name === "services") loadDone().catch(fail);
+}
 for (const tab of document.querySelectorAll<HTMLElement>("[data-tab]")) {
-  tab.addEventListener("click", () => {
-    for (const other of document.querySelectorAll<HTMLElement>("[data-tab]")) {
-      other.setAttribute("aria-pressed", String(other === tab));
-      $(`tab-${other.dataset.tab}`).hidden = other !== tab;
-    }
-  });
+  tab.addEventListener("click", () => openTab(tab.dataset.tab!));
 }
 
 async function start() {
@@ -445,6 +494,7 @@ async function start() {
     await load();
     services = await api<Service[]>("/admin/services");
     renderServices();
+    await loadHours();
     show(true);
     if (!services.length) say("Cadastre os serviços para o site começar a receber reservas.");
   } catch (error) {

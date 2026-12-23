@@ -5,15 +5,19 @@ horários. `hold` só bloqueia horários, porque a reserva dele ainda está nasc
 """
 import logging
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app import pix
-from app.config import settings
-from app.database import SessionLocal
-from app.models import Reservation, Service, Slot, Status
+import pix
+import schedule
+from config import settings
+from database import SessionLocal
+from models.reservation import Reservation, Status
+from models.service import Service
+from models.slot import Kind, Slot
+from schedule import now
 
 log = logging.getLogger("booking")
 
@@ -30,10 +34,6 @@ class BookingError(Exception):
         self.status_code = status_code
 
 
-def now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def _lock_free(db: Session, query, start: datetime) -> list[Slot] | None:
     """Bloqueia os horários da consulta. Devolve None se algum não estiver livre ou houver um vão."""
     slots = db.scalars(
@@ -41,7 +41,7 @@ def _lock_free(db: Session, query, start: datetime) -> list[Slot] | None:
     ).all()
     cursor = start
     for slot in slots:
-        if slot.start_at != cursor or slot.reservation_id is not None:
+        if slot.start_at != cursor or slot.reservation_id is not None or slot.kind == Kind.CLOSED:
             return None
         cursor = slot.end_at
     return list(slots) or None
@@ -54,12 +54,14 @@ def lock_free_slots(db: Session, start: datetime, count: int) -> list[Slot] | No
 
 
 def release_abandoned_holds(db: Session) -> None:
-    db.execute(
+    released = db.execute(
         delete(Reservation).where(
             Reservation.status == Status.HELD, Reservation.expires_at <= now()
         )
-    )
+    ).rowcount
     db.commit()
+    if released:
+        schedule.sync(db)
 
 
 def hold(db: Session, service_id: int, start: datetime, client_hash: str) -> Reservation:
@@ -69,6 +71,8 @@ def hold(db: Session, service_id: int, start: datetime, client_hash: str) -> Res
         raise BookingError("Esse serviço não está mais disponível.", 404)
     if start < now() + timedelta(minutes=settings.lead_minutes):
         raise BookingError("Esse horário está muito em cima. Escolha outro.")
+    if start >= schedule.visible_until(db):
+        raise BookingError("A agenda ainda não abriu para esse dia.")
 
     open_count = db.scalar(
         select(func.count()).where(
@@ -145,7 +149,17 @@ def move_by_owner(db: Session, code: str, start: datetime) -> Reservation:
     reservation.start_at = slots[0].start_at
     reservation.end_at = slots[-1].end_at
     db.commit()
+    schedule.sync(db)
     return reservation
+
+
+def mark_attendance(db: Session, code: str, came: bool) -> None:
+    """Quem não veio sai da contagem de serviços feitos."""
+    reservation = get_locked(db, code)
+    if reservation.status not in (Status.CONFIRMED, Status.NO_SHOW) or reservation.start_at > now():
+        raise BookingError("Só dá para marcar falta depois do horário.")
+    reservation.status = Status.CONFIRMED if came else Status.NO_SHOW
+    db.commit()
 
 
 def _attach(db: Session, slots: list[Slot], **fields) -> Reservation:
@@ -236,6 +250,7 @@ def give_up(db: Session, code: str) -> None:
     if reservation.status == Status.HELD:
         db.delete(reservation)
         db.commit()
+        schedule.sync(db)
     elif reservation.status == Status.AWAITING_PIX:
         reservation.expires_at = now()
         settle(db, reservation)
@@ -251,6 +266,7 @@ def cancel_by_owner(db: Session, code: str, refund: bool) -> Reservation:
     else:
         reservation.status = Status.CANCELED
     db.commit()
+    schedule.sync(db)
     return reservation
 
 
@@ -286,6 +302,7 @@ def settle(db: Session, reservation: Reservation) -> None:
             _release_slots(db, reservation)
             reservation.status = Status.EXPIRED
         db.commit()
+        schedule.sync(db)
         return
 
     if charge.status == "paid":
@@ -310,6 +327,8 @@ def settle(db: Session, reservation: Reservation) -> None:
     elif reservation.created_at + CHARGE_LIFETIME <= now():
         reservation.charge_open = False
     db.commit()
+    if reservation.status not in (Status.AWAITING_PIX, Status.CONFIRMED):
+        schedule.sync(db)  # o horário solto pode não existir mais nos ajustes
 
 
 def _confirm_late(db: Session, reservation: Reservation) -> None:
