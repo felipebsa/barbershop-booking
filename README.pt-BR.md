@@ -18,7 +18,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements-dev.txt
 cp .env.example .env        # preencha ADMIN_PASSWORD e SECRET_KEY
 alembic upgrade head
-uvicorn app.main:app --reload
+uvicorn main:app --reload
 
 cd ../frontend              # em outro terminal
 npm install
@@ -30,11 +30,26 @@ Testes: `pytest` dentro de `backend`.
 ## Primeiros passos no painel
 
 1. **Serviços**: cadastre nome, preço e quantos horários seguidos cada um ocupa (luzes = 2).
-2. **Montar horários**: escolha dias, abertura, fechamento, almoço e minutos por horário.
-3. **Repetir semana**: copia para as próximas semanas. Depois ajuste folgas em **Abrir e fechar**.
+2. **Horários**: a agenda já vem montada (segunda a sábado, das 8h às 20h, a cada 45 minutos, com almoço). Mude dias, horas, almoço, intervalo (30 min, 45 min ou 1 hora), folgas e quantas semanas o cliente vê (1 a 4).
+3. **Agenda > Abrir e fechar**: exceções de um dia só, como um encaixe ou um horário a menos.
 4. Cliente fixo: toque no horário livre e use **Repetir toda semana**.
 
 Nome, WhatsApp, endereço, fotos e os prazos de atraso e desistência ficam em `frontend/src/barbearia.ts`. A devolução é sempre decisão do dono: no painel, toque na reserva e escolha cancelar com ou sem devolver o Pix.
+
+Em **Serviços** fica também a contagem de serviços feitos. Cada reserva entra depois que o horário termina; toque nela e em **Não veio** para tirar uma falta, ou em um horário livre que já passou para anotar quem chegou sem marcar.
+
+## Como a agenda se monta
+
+Os ajustes viram horários para as próximas 13 semanas, e o servidor confere isso a cada minuto. Mudar os ajustes só troca horário livre: reserva feita continua valendo, e o painel avisa quais ficaram fora do novo expediente. O que foi aberto ou fechado à mão também é mantido, menos nos dias em que se marca folga. As regras estão em `backend/schedule.py`.
+
+## Organização do backend
+
+| Onde | O que tem |
+|---|---|
+| `models/`, `schemas/`, `routes/` | Tabelas, formato dos dados e rotas, um arquivo por assunto |
+| `booking.py` | Regras da reserva |
+| `schedule.py` | Ajustes que viram horários |
+| `pix.py` | Pix simulado e Mercado Pago |
 
 ## Modos de pagamento
 
@@ -60,7 +75,7 @@ A conta do dono é criada a partir de `ADMIN_USERNAME` e `ADMIN_PASSWORD` quando
 | Não pagou | A cobrança é cancelada e o horário volta para a agenda |
 | Pagou atrasado | Recupera o horário se ainda estiver livre; se não, devolve o Pix |
 
-O bloqueio é feito no PostgreSQL (`SELECT ... FOR UPDATE`), então dois cliques no mesmo instante têm um vencedor só. As regras estão em `backend/app/booking.py`.
+O bloqueio é feito no PostgreSQL (`SELECT ... FOR UPDATE`), então dois cliques no mesmo instante têm um vencedor só. As regras estão em `backend/booking.py`.
 
 ## Publicar no Railway
 

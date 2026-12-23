@@ -15,15 +15,17 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import text, update
 
-from app import pix
-from app.config import settings
-from app.database import SessionLocal, engine
-from app.main import app
-from app.models import Service, Slot
-from app.routes import auth
-from app.security import ensure_owner, pwd_context
+import pix
+from config import settings
+from database import SessionLocal, engine
+from main import app
+from models.schedule import Schedule, WorkDay
+from models.service import Service
+from models.slot import Kind, Slot
+from routes import auth
+from routes.auth import ensure_owner, pwd_context
 
 pwd_context.update(bcrypt__rounds=4)  # hash barato, só nos testes
 
@@ -38,10 +40,17 @@ def schema():
 @pytest.fixture(autouse=True)
 def clean(schema, monkeypatch):
     with engine.begin() as connection:
-        connection.execute(text("TRUNCATE slots, reservations, services, users RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE slots, reservations, services, users, days_off RESTART IDENTITY CASCADE"))
     auth.failures.clear()
     with SessionLocal() as session:
         ensure_owner(session)
+        session.execute(
+            update(Schedule).values(
+                slot_minutes=45, weeks_visible=4, lunch_start=time(13, 15), lunch_end=time(14)
+            )
+        )
+        session.execute(update(WorkDay).values(works=WorkDay.weekday < 6, opens=time(8), closes=time(20)))
+        session.commit()
     monkeypatch.setattr(pix, "provider", pix.SimulatedPix())
 
 
@@ -67,12 +76,13 @@ def owner(client):
 
 @pytest.fixture
 def agenda(db):
-    """Dois serviços e quatro horários seguidos daqui a sete dias, às 9h."""
+    """Dois serviços e só quatro horários, abertos à mão daqui a sete dias, às 9h."""
+    db.execute(update(WorkDay).values(works=False))
     day = datetime.now(settings.tz).date() + timedelta(days=7)
     first = datetime.combine(day, time(9), settings.tz)
     step = timedelta(minutes=30)
     starts = [first + step * i for i in range(4)]
-    db.add_all([Slot(start_at=s, end_at=s + step) for s in starts])
+    db.add_all([Slot(start_at=s, end_at=s + step, kind=Kind.EXTRA) for s in starts])
     db.add_all(
         [Service(name="Corte", price_cents=4000), Service(name="Corte e barba", price_cents=6000, slots=2)]
     )

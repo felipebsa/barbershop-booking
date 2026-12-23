@@ -15,4 +15,4 @@ COPY --from=site /site/dist static
 RUN useradd --no-create-home app
 USER app
 # Um processo só: o limite de tentativas de senha e o Pix de teste ficam na memória dele.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]

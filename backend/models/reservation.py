@@ -1,42 +1,21 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database import Base
+from database import Base
 
 
 class Status(StrEnum):
     HELD = "held"  # clicou no horário e está digitando o apelido
     AWAITING_PIX = "awaiting_pix"  # QR Code na tela
     CONFIRMED = "confirmed"
+    NO_SHOW = "no_show"  # o cliente não veio, então não conta como serviço feito
     EXPIRED = "expired"
     CANCELED = "canceled"  # cancelada pelo dono, sem devolução
     REFUND_PENDING = "refund_pending"
     REFUNDED = "refunded"
-
-
-class User(Base):
-    """Quem entra no painel."""
-
-    __tablename__ = "users"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    username: Mapped[str] = mapped_column(String(40), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(100))
-    # Vai dentro do token. Aumenta quando a senha muda, e os tokens antigos param de valer.
-    token_version: Mapped[int] = mapped_column(default=1)
-
-
-class Service(Base):
-    __tablename__ = "services"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(60))
-    price_cents: Mapped[int]
-    slots: Mapped[int] = mapped_column(default=1)  # quantos horários seguidos ocupa
-    active: Mapped[bool] = mapped_column(default=True)
 
 
 class Reservation(Base):
@@ -64,16 +43,3 @@ class Reservation(Base):
 
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class Slot(Base):
-    """Um horário aberto. Se a linha não existe, o horário está fechado."""
-
-    __tablename__ = "slots"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), unique=True)
-    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    reservation_id: Mapped[int | None] = mapped_column(
-        ForeignKey("reservations.id", ondelete="SET NULL"), index=True
-    )

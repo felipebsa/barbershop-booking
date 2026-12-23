@@ -18,7 +18,7 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\act
 pip install -r requirements-dev.txt
 cp .env.example .env        # fill in ADMIN_PASSWORD and SECRET_KEY
 alembic upgrade head
-uvicorn app.main:app --reload
+uvicorn main:app --reload
 
 cd ../frontend              # in another terminal
 npm install
@@ -30,11 +30,26 @@ Tests: run `pytest` inside `backend`.
 ## First steps in the dashboard
 
 1. **Serviços** (services): name, price and how many slots in a row each one takes.
-2. **Montar horários** (build the schedule): days, opening, closing, lunch and minutes per slot.
-3. **Repetir semana** (repeat week): copy to the next weeks, then adjust days off.
+2. **Horários** (hours): the schedule comes ready (Monday to Saturday, 8am to 8pm, every 45 minutes, with lunch). Change days, hours, lunch, interval (30 min, 45 min or 1 hour), days off and how many weeks customers see (1 to 4).
+3. **Agenda > Abrir e fechar** (open and close): one-off exceptions.
 4. Regular customer: tap a free slot and choose to repeat it weekly.
 
 Shop name, WhatsApp, address, photos and the cancellation rules are in `frontend/src/barbearia.ts`.
+
+**Serviços** also counts the services done. A booking is counted once its time is over; tap it and choose **Não veio** for a no-show, or tap a past free slot to record a walk-in.
+
+## How the schedule is built
+
+The settings become slots for the next 13 weeks, and the server checks this every minute. Changing the settings only replaces free slots: existing bookings stay, and the dashboard lists the ones left outside the new hours. Slots opened or closed by hand are kept too, except on days marked as off. The rules are in `backend/schedule.py`.
+
+## Backend layout
+
+| Where | What |
+|---|---|
+| `models/`, `schemas/`, `routes/` | Tables, data formats and routes, one file per subject |
+| `booking.py` | Booking rules |
+| `schedule.py` | Settings turned into slots |
+| `pix.py` | Simulated Pix and Mercado Pago |
 
 ## Payment modes
 
@@ -60,7 +75,7 @@ The owner account is created from `ADMIN_USERNAME` and `ADMIN_PASSWORD` when the
 | Not paid | The charge is cancelled and the slot is free again |
 | Paid late | Takes the slot back if still free, otherwise the Pix is refunded |
 
-The hold is done in PostgreSQL (`SELECT ... FOR UPDATE`), so two clicks at the same instant have a single winner. The rules are in `backend/app/booking.py`.
+The hold is done in PostgreSQL (`SELECT ... FOR UPDATE`), so two clicks at the same instant have a single winner. The rules are in `backend/booking.py`.
 
 ## Publishing on Railway
 

@@ -1,15 +1,24 @@
+import time
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-from fastapi import Depends, HTTPException
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import settings
-from app.database import get_db
-from app.models import User
+from config import settings
+from database import get_db
+from models.user import User
+from schemas.user import SchemaToken, SchemaUserResponse
+
+router = APIRouter(prefix="/api/auth")
+
+MAX_FAILURES = 8
+WINDOW_SECONDS = 15 * 60
+failures: dict[str, list[float]] = defaultdict(list)
 
 ALGORITHM = "HS256"
 
@@ -31,7 +40,7 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
     if not user:
         pwd_context.dummy_verify()  # mesma demora, para não revelar que o usuário não existe
         return None
-    return user if pwd_context.verify(password, user.password_hash) else None
+    return user if pwd_context.verify(password, user.pass_hash) else None
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
@@ -55,10 +64,38 @@ def ensure_owner(db: Session) -> None:
         db.add(
             User(
                 username=settings.admin_username,
-                password_hash=pwd_context.hash(settings.admin_password),
+                pass_hash=pwd_context.hash(settings.admin_password),
             )
         )
-    elif not pwd_context.verify(settings.admin_password, user.password_hash):
-        user.password_hash = pwd_context.hash(settings.admin_password)
+    elif not pwd_context.verify(settings.admin_password, user.pass_hash):
+        user.pass_hash = pwd_context.hash(settings.admin_password)
         user.token_version += 1
     db.commit()
+
+
+def client_ip(request: Request) -> str:
+    return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
+
+
+@router.post("/login")
+def login(
+    request: Request,
+    form: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_db),
+) -> SchemaToken:
+    ip = client_ip(request)
+    recent = [t for t in failures[ip] if t > time.monotonic() - WINDOW_SECONDS]
+    failures[ip] = recent
+    if len(recent) >= MAX_FAILURES:
+        raise HTTPException(429, "Muitas tentativas. Espere 15 minutos.")
+    user = authenticate(db, form.username.strip(), form.password)
+    if not user:
+        recent.append(time.monotonic())
+        raise HTTPException(401, "Usuário ou senha incorretos.")
+    failures.pop(ip, None)
+    return SchemaToken(access_token=create_access_token(user))
+
+
+@router.get("/me")
+def me(user: User = Depends(get_current_user)) -> SchemaUserResponse:
+    return user

@@ -7,7 +7,7 @@ from typing import Literal, Protocol
 
 import httpx
 
-from app.config import settings
+from config import settings
 
 ChargeStatus = Literal["pending", "paid", "closed", "refunded"]
 

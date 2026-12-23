@@ -1,45 +1,12 @@
-from datetime import date, timedelta
-
-from app import pix
+import pix
 
 from tests.test_booking import hold_and_pix
 
 
 def starts(client, day):
+    """Horários da semana de `day`, sem os fechados à mão."""
     week = client.get("/api/admin/week", params={"start": day}).json()
-    return [s["start"][:16] for s in week["slots"]]
-
-
-def test_fill_and_copy_weeks(owner):
-    monday = date.today() + timedelta(days=7 - date.today().weekday())
-    owner.post(
-        "/api/admin/week/fill",
-        json={
-            "week": str(monday), "weekdays": [0, 5], "start": "08:00", "end": "20:00",
-            "break_start": "13:15", "break_end": "14:00", "minutes": 45,
-        },
-    )
-    source = starts(owner, monday)
-    assert len(source) == 30
-    times = [s[11:] for s in source[:15]]
-    assert times[6:8] == ["12:30", "14:00"] and times[-1] == "19:15"
-
-    # A semana de destino tinha um horário a mais: ele sai, porque está livre.
-    extra = monday + timedelta(days=16)
-    owner.put("/api/admin/slots", json={"start": f"{extra}T20:00:00-03:00", "open": True})
-    assert owner.post("/api/admin/week/copy", json={"week": str(monday), "weeks": 4}).status_code == 204
-    for offset in range(1, 5):
-        target = monday + timedelta(weeks=offset)
-        assert len(starts(owner, target)) == 30
-        assert f"{target}T08:45" in starts(owner, target)
-
-
-def test_copy_keeps_reserved_slots(client, owner, agenda):
-    day = date.fromisoformat(agenda[0][:10])
-    code = hold_and_pix(client, agenda[0])
-    client.post(f"/api/simulator/{code}/pay")
-    owner.post("/api/admin/week/copy", json={"week": str(day - timedelta(days=7)), "weeks": 1})
-    assert starts(owner, day) == [agenda[0][:16]]
+    return [s["start"][:16] for s in week["slots"] if not s["closed"]]
 
 
 def test_reserved_slot_cannot_be_closed(client, owner, agenda):
@@ -47,13 +14,12 @@ def test_reserved_slot_cannot_be_closed(client, owner, agenda):
     body = {"start": agenda[0], "open": False}
     assert owner.put("/api/admin/slots", json=body).status_code == 409
     assert owner.put("/api/admin/slots", json={**body, "start": agenda[1]}).status_code == 204
-    owner.delete(f"/api/admin/days/{agenda[0][:10]}")
-    assert starts(owner, agenda[0][:10]) == [agenda[0][:16]]
+    assert starts(owner, agenda[0][:10]) == [agenda[0][:16], agenda[2][:16], agenda[3][:16]]
 
 
-def test_overlapping_slot_is_ignored(owner, agenda):
+def test_overlapping_slot_is_refused(owner, agenda):
     odd = agenda[0].replace("T09:00", "T09:10")
-    owner.put("/api/admin/slots", json={"start": odd, "open": True})
+    assert owner.put("/api/admin/slots", json={"start": odd, "open": True}).status_code == 409
     assert len(starts(owner, agenda[0][:10])) == 4
 
 
@@ -72,23 +38,6 @@ def test_price_change_keeps_old_reservation(client, owner, agenda):
     owner.put("/api/admin/services/1", json={"name": "Corte", "price_cents": 9900})
     assert client.post(f"/api/simulator/{code}/pay").json()["status"] == "confirmed"
     assert client.get(f"/api/reservations/{code}").json()["price_cents"] == 4000
-
-
-def test_changing_duration_replaces_free_slots(client, owner, agenda):
-    day = date.fromisoformat(agenda[0][:10])
-    hold_and_pix(client, agenda[0])
-    body = {"week": str(day), "weekdays": [day.weekday()], "start": "09:00", "end": "12:00", "minutes": 45}
-    assert owner.post("/api/admin/week/fill", json=body).status_code == 204
-    # 9h segue com a reserva de 30 minutos e o de 9h-9h45 não entra por cima dela.
-    assert [s[11:] for s in starts(owner, day)] == ["09:00", "09:45", "10:30", "11:15"]
-
-
-def test_fixed_client_repeats_and_reports_failures(owner, agenda):
-    owner.post("/api/admin/week/copy", json={"week": agenda[0][:10], "weeks": 2})
-    body = {"service_id": 1, "start": agenda[0], "nickname": "Fixo", "weeks": 4}
-    failed = owner.post("/api/admin/reservations", json=body).json()["failed"]
-    expected = [str(date.fromisoformat(agenda[0][:10]) + timedelta(weeks=w)) for w in (3,)]
-    assert [f[:10] for f in failed] == expected
 
 
 def test_move_keeps_payment(client, owner, agenda):

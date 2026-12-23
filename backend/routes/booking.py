@@ -6,29 +6,31 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import booking, pix
-from app.calendar import bounds, current_minutes, local, monday
-from app.config import settings
-from app.database import get_db
-from app.models import Reservation, Service, Slot, Status
-from app.schemas import HoldIn, NicknameIn, ReservationOut, ServiceOut
+import booking
+import pix
+from config import settings
+from database import get_db
+from models.reservation import Reservation, Status
+from models.service import Service
+from models.slot import Kind, Slot
+from routes.auth import client_ip
+from schedule import get_schedule, local, monday, visible_until, week_bounds
+from schemas.reservation import SchemaHold, SchemaNickname, SchemaReservationResponse
+from schemas.service import SchemaServiceResponse
 
 router = APIRouter(prefix="/api")
 
 
-def client_ip(request: Request) -> str:
-    return request.headers.get("x-real-ip") or (request.client.host if request.client else "")
-
-
-def present(reservation: Reservation) -> ReservationOut:
+def present(reservation: Reservation) -> SchemaReservationResponse:
     left = None
     waiting = reservation.status in (Status.HELD, Status.AWAITING_PIX)
     if waiting:
         left = max(0, int((reservation.expires_at - booking.now()).total_seconds()))
     show_pix = reservation.status == Status.AWAITING_PIX
-    return ReservationOut(
+    return SchemaReservationResponse(
         code=reservation.code,
-        status=reservation.status,
+        # A falta é anotação do dono, o cliente não precisa ver.
+        status=Status.CONFIRMED if reservation.status == Status.NO_SHOW else reservation.status,
         nickname=reservation.nickname,
         service_name=reservation.service_name,
         price_cents=reservation.price_cents,
@@ -48,8 +50,8 @@ def config(db: Session = Depends(get_db)):
         select(Service).where(Service.active).order_by(Service.price_cents, Service.id)
     )
     return {
-        "services": [ServiceOut.model_validate(s) for s in services],
-        "slot_minutes": current_minutes(db),
+        "services": [SchemaServiceResponse.model_validate(s) for s in services],
+        "slot_minutes": get_schedule(db).slot_minutes,
         "hold_minutes": settings.hold_minutes,
         "pix_minutes": settings.pix_minutes,
         "payment": settings.payment_provider,
@@ -60,15 +62,20 @@ def config(db: Session = Depends(get_db)):
 def week(start: date | None = None, db: Session = Depends(get_db)):
     """Horários da semana. Só diz se está livre, nunca quem reservou."""
     first_allowed = booking.now() + timedelta(minutes=settings.lead_minutes)
-    upcoming = select(Slot).where(Slot.start_at >= first_allowed)
+    visible = (
+        Slot.start_at >= first_allowed,
+        Slot.start_at < visible_until(db),
+        Slot.kind != Kind.CLOSED,
+    )
+    upcoming = select(Slot).where(*visible)
     next_free = db.scalar(
         upcoming.where(Slot.reservation_id.is_(None)).order_by(Slot.start_at).limit(1)
     )
-    last = db.scalar(select(func.max(Slot.start_at)).where(Slot.start_at >= first_allowed))
+    last = db.scalar(select(func.max(Slot.start_at)).where(*visible))
     if start is None:
         # Domingo à noite a semana atual já acabou: abre na primeira que tem vaga.
         start = local(next_free.start_at if next_free else booking.now()).date()
-    begin, end = bounds(start)
+    begin, end = week_bounds(start)
     slots = db.scalars(
         upcoming.where(Slot.start_at >= begin, Slot.start_at < end).order_by(Slot.start_at)
     )
@@ -85,7 +92,7 @@ def week(start: date | None = None, db: Session = Depends(get_db)):
 
 
 @router.post("/reservations", status_code=201)
-def create(data: HoldIn, request: Request, db: Session = Depends(get_db)) -> ReservationOut:
+def create(data: SchemaHold, request: Request, db: Session = Depends(get_db)) -> SchemaReservationResponse:
     # O IP em si não é guardado, só um resumo para limitar abuso.
     raw = f"{settings.secret_key}:{client_ip(request)}"
     client_hash = hashlib.sha256(raw.encode()).hexdigest()[:32]
@@ -93,17 +100,17 @@ def create(data: HoldIn, request: Request, db: Session = Depends(get_db)) -> Res
 
 
 @router.post("/reservations/{code}/pix")
-def pay(code: str, data: NicknameIn, db: Session = Depends(get_db)) -> ReservationOut:
+def pay(code: str, data: SchemaNickname, db: Session = Depends(get_db)) -> SchemaReservationResponse:
     return present(booking.start_pix(db, code, data.nickname))
 
 
 @router.post("/reservations/{code}/confirm")
-def confirm(code: str, data: NicknameIn, db: Session = Depends(get_db)) -> ReservationOut:
+def confirm(code: str, data: SchemaNickname, db: Session = Depends(get_db)) -> SchemaReservationResponse:
     return present(booking.confirm_without_payment(db, code, data.nickname))
 
 
 @router.get("/reservations/{code}")
-def show(code: str, db: Session = Depends(get_db)) -> ReservationOut:
+def show(code: str, db: Session = Depends(get_db)) -> SchemaReservationResponse:
     reservation = db.scalar(select(Reservation).where(Reservation.code == code))
     if not reservation:
         raise HTTPException(404, "Reserva não encontrada.")
@@ -137,7 +144,7 @@ def mercadopago_webhook(request: Request, db: Session = Depends(get_db)):
 if isinstance(pix.provider, pix.SimulatedPix):
 
     @router.post("/simulator/{code}/pay")
-    def simulate_payment(code: str, db: Session = Depends(get_db)) -> ReservationOut:
+    def simulate_payment(code: str, db: Session = Depends(get_db)) -> SchemaReservationResponse:
         reservation = booking.get_locked(db, code)
         if reservation.charge_id:
             pix.provider.pay(reservation.charge_id)

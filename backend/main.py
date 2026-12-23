@@ -8,19 +8,29 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.booking import BookingError, settle_due
-from app.database import SessionLocal, engine
-from app.routes import admin, auth, public
-from app.security import ensure_owner
+import schedule
+from booking import BookingError, settle_due
+from database import SessionLocal, engine
+from routes.agenda import router as agenda_router
+from routes.auth import ensure_owner
+from routes.auth import router as auth_router
+from routes.booking import router as booking_router
+from routes.schedule import router as schedule_router
+from routes.service import router as service_router
 
 logging.basicConfig(level=logging.INFO)
-STATIC = Path(__file__).resolve().parents[1] / "static"  # site pronto do Astro
+STATIC = Path(__file__).resolve().parent / "static"  # site pronto do Astro
 
 
 def clock(stop: threading.Event) -> None:
+    turns = 0
     while not stop.wait(3):
+        turns += 1
         try:
             settle_due()
+            if turns % 20 == 0:  # a cada minuto; à meia-noite, abre o dia novo no fim da agenda
+                with SessionLocal() as db:
+                    schedule.sync(db)
         except Exception:
             logging.getLogger("clock").exception("Falha na rotina de reservas")
 
@@ -29,6 +39,7 @@ def clock(stop: threading.Event) -> None:
 async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         ensure_owner(db)
+        schedule.sync(db)
     stop = threading.Event()
     thread = threading.Thread(target=clock, args=(stop,), daemon=True)
     thread.start()
@@ -51,9 +62,11 @@ def health():
     return {"ok": True}
 
 
-app.include_router(public.router)
-app.include_router(auth.router)
-app.include_router(admin.router)
+app.include_router(auth_router)
+app.include_router(booking_router)
+app.include_router(agenda_router)
+app.include_router(schedule_router)
+app.include_router(service_router)
 
 if STATIC.is_dir():
     app.mount("/", StaticFiles(directory=STATIC, html=True))
