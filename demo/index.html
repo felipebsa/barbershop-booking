@@ -388,6 +388,18 @@ window.fetch = async (url, o = {}) => {
   return new Response(status === 204 ? null : JSON.stringify(data), { status });
 };
 
+// ../../home/user/barbershop-booking/frontend/src/scripts/theme.ts
+var isDark = () => document.documentElement.dataset.theme === "dark";
+function themeButton(button) {
+  const refresh2 = () => button.setAttribute("aria-label", isDark() ? "Usar modo claro" : "Usar modo escuro");
+  button.addEventListener("click", () => window.setTheme(isDark() ? "light" : "dark"));
+  addEventListener("tema", refresh2);
+  refresh2();
+}
+
+// ../../home/user/barbershop-booking/frontend/src/scripts/theme-button.ts
+themeButton(document.getElementById("theme"));
+
 // ../../home/user/barbershop-booking/frontend/src/scripts/pole.ts
 var VERTEX = `attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
 var FRAGMENT = `
