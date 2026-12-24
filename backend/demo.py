@@ -11,7 +11,7 @@ import booking
 import regulars
 import schedule
 from database import SessionLocal
-from models.reservation import Reservation, Status
+from models.reservation import Status
 from models.service import Service
 from models.slot import Slot
 
@@ -29,23 +29,25 @@ def fill() -> None:
         cut, beard, _ = services = db.scalars(select(Service).order_by(Service.id)).all()
         schedule.sync(db)
 
-        # O que já passou, para a contagem de serviços feitos.
-        for days in range(1, 15):
-            day = schedule.midnight(schedule.today() - timedelta(days=days))
-            for i in range(0 if day.weekday() == 6 else pick.randint(3, 7)):
-                start = day + timedelta(hours=8, minutes=45 * 2 * i)
-                service = pick.choice([cut, cut, beard])
-                db.add(
-                    Reservation(
-                        code=f"demo-{days}-{i}",
-                        status=Status.CONFIRMED,
+        # O que já passou, para a agenda dos últimos dias e a contagem de serviços feitos.
+        first = schedule.today() - timedelta(days=14)
+        past = schedule.hours_between(db, first, schedule.today())
+        for day, hours in past.items():
+            for start, end in schedule.day_periods(day, hours, 45) if hours else []:
+                if start >= schedule.now():
+                    continue
+                slot = Slot(start_at=start, end_at=end)
+                db.add(slot)
+                if pick.random() < 0.45:
+                    service = pick.choice([cut, cut, beard])
+                    booking.attach(
+                        db,
+                        [slot],
+                        status=Status.NO_SHOW if pick.random() < 0.05 else Status.CONFIRMED,
                         nickname=pick.choice(NAMES),
                         service_name=service.name,
                         price_cents=service.price_cents,
-                        start_at=start,
-                        end_at=start + timedelta(minutes=45),
                     )
-                )
         db.commit()
 
         starts = db.scalars(select(Slot.start_at).order_by(Slot.start_at)).all()

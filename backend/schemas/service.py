@@ -27,4 +27,8 @@ class SchemaDone(BaseModel):
     week: int
     month: int
     total: int
+    today_cents: int
+    week_cents: int
+    month_cents: int
+    total_cents: int
     month_by_service: list[SchemaServiceCount]

@@ -35,6 +35,7 @@ import { barbearia } from "../barbearia";
       </a>
       <nav id="nav" aria-label="Partes do painel">
         <button data-tab="agenda" aria-pressed="true"><Icon name="calendar-days" />Agenda</button>
+        <button data-tab="clients" aria-pressed="false"><Icon name="users-round" />Clientes</button>
         <button data-tab="services" aria-pressed="false"><Icon name="scissors" />Serviços</button>
         <button data-tab="hours" aria-pressed="false"><Icon name="sliders-horizontal" />Ajustes</button>
       </nav>
@@ -53,6 +54,10 @@ import { barbearia } from "../barbearia";
         <h2 id="warn-text" class="font-sans! text-lg! font-semibold! leading-snug! tracking-normal!"></h2>
         <ul id="warn-list" class="mt-2"></ul>
         <button id="warn-close" class="btn mt-4 w-full sm:w-auto"><Icon name="check" />Já resolvi</button>
+      </section>
+      <section id="canceled" class="appear mb-4 rounded-sm bg-card p-4" aria-label="Quem desmarcou" hidden>
+        <ul id="canceled-list" class="grid gap-1 font-semibold"></ul>
+        <button id="canceled-close" class="btn btn-line mt-4 w-full sm:w-auto"><Icon name="check" />Entendi</button>
       </section>
       <button id="reminders" class="strip" hidden><Icon name="whatsapp" /><span></span><Icon name="chevron-right" /></button>
       <div id="install-tip" class="strip" hidden>
@@ -73,6 +78,16 @@ import { barbearia } from "../barbearia";
       </div>
       <div id="tabs" class="mt-2 mb-6 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
       <div id="grid" class="min-[56rem]:mt-6 min-[56rem]:grid min-[56rem]:grid-cols-7 min-[56rem]:gap-2"></div>
+    </main>
+
+    <main id="tab-clients" class="panel-main max-w-3xl" hidden>
+      <h1 class="text-3xl">Clientes</h1>
+      <label class="mt-6 grid gap-2 font-semibold">
+        <span class="with-icon"><Icon name="search" />Procurar pelo nome ou WhatsApp</span>
+        <input id="client-search" class="field font-normal" type="search" maxlength="40" autocomplete="off" enterkeyhint="search" />
+      </label>
+      <p id="client-status" class="mt-4 text-mute" role="status"></p>
+      <ul id="client-list" class="mt-2"></ul>
     </main>
 
     <main id="tab-services" class="panel-main max-w-3xl" hidden>
@@ -168,6 +183,7 @@ import { barbearia } from "../barbearia";
         <button class="close" data-dismiss type="button" aria-label="Voltar"><Icon name="x" /></button>
       </div>
       <dl id="slot-details" class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 border-y border-line py-4"></dl>
+      <p id="slot-missed-before" class="with-icon font-semibold text-alert" hidden><Icon name="user-round-x" /><span></span></p>
 
       <form id="book-form" class="grid gap-4">
         <label class="grid gap-2 font-semibold">
@@ -196,12 +212,29 @@ import { barbearia } from "../barbearia";
       <a id="slot-whatsapp" class="btn btn-whatsapp" target="_blank" rel="noopener"><Icon name="whatsapp" />Chamar no WhatsApp</a>
       <button id="slot-services" class="btn btn-line" type="button"><Icon name="plus" />Adicionar serviço</button>
       <button id="slot-move" class="btn btn-line" type="button"><Icon name="calendar-sync" />Mudar horário</button>
+      <button id="slot-again" class="btn btn-line" type="button"><Icon name="repeat" />Marcar de novo</button>
+      <button id="slot-fix" class="btn btn-line" type="button"><Icon name="pencil" />Corrigir nome ou WhatsApp</button>
       <button id="slot-missed" class="btn btn-line" type="button"></button>
       <button id="slot-close" class="btn btn-line" type="button"><Icon name="lock" />Fechar este horário</button>
       <button id="slot-cancel" class="btn btn-line btn-danger" type="button"></button>
       <button id="slot-keep" class="btn btn-line btn-danger" type="button"></button>
       <button id="slot-stop" class="btn btn-line btn-danger" type="button"></button>
     </div>
+    <form id="fix-form" class="flex min-h-full flex-col gap-4" hidden>
+      <h2 class="text-3xl">Corrigir cliente</h2>
+      <label class="grid gap-2 font-semibold">
+        Nome ou apelido
+        <input class="field font-normal" name="nickname" required minlength="2" maxlength="40" autocomplete="off" />
+      </label>
+      <label class="grid gap-2 font-semibold">
+        <span>WhatsApp <span class="font-normal text-mute">(se quiser)</span></span>
+        <input class="field font-normal" name="phone" type="tel" inputmode="tel" maxlength="30" placeholder="(11) 91234-5678" autocomplete="off" />
+      </label>
+      <p id="fix-regular" class="text-mute">É cliente fixo: vale também para as próximas datas.</p>
+      <p id="fix-error" class="font-semibold text-alert" role="alert" hidden></p>
+      <button class="btn"><Icon name="check" />Salvar</button>
+      <button id="fix-back" class="link with-icon self-start py-3 font-semibold" type="button"><Icon name="arrow-left" />Voltar</button>
+    </form>
     <form id="services-form" class="flex min-h-full flex-col gap-4" hidden>
       <h2 class="text-3xl">Quais serviços?</h2>
       <div id="services-options"></div>
@@ -299,7 +332,7 @@ import { barbearia } from "../barbearia";
     inset: auto 0 0 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--color-night);
     color: white;
@@ -417,6 +450,12 @@ import { barbearia } from "../barbearia";
   .cell.free { background: var(--color-card); }
   .cell.free b { font-weight: 400; color: var(--color-mute); }
   .cell.booked { min-height: 4rem; background: var(--color-navy); color: white; }
+  /* Já passou: mais claro que o de hoje em diante, com o mesmo nome e serviço. */
+  .cell.done { min-height: 4rem; background: color-mix(in srgb, var(--color-navy) 16%, var(--color-paper)); }
+  .day[data-past] .day-head h2 { color: var(--color-mute); }
+  .day-tab.past:not([aria-pressed="true"]) strong { color: var(--color-mute); font-weight: 400; }
+  .cell.empty { min-height: 2.75rem; color: var(--color-mute); }
+  .cell.empty b { font-weight: 400; }
   .cell.missed { background: transparent; color: var(--color-mute); box-shadow: inset 0 0 0 1.5px var(--color-line); }
   .cell.missed b { text-decoration: line-through; }
   .cell.held { background: repeating-linear-gradient(115deg, var(--color-stripe-a) 0 8px, var(--color-stripe-b) 8px 16px); }
@@ -493,6 +532,6 @@ import { barbearia } from "../barbearia";
     .cell { grid-template-columns: 2.75rem 1fr; padding: 0.25rem 0.5rem; font-size: 0.9375rem; min-height: 2.75rem; }
     .cell.booked { min-height: 3.5rem; }
     .cell .tag { grid-column: 2; font-size: 0.8125rem; }
-    .cell.free .tag, .cell.closed .tag { display: none; }
+    .cell:is(.free, .closed, .empty) .tag { display: none; }
   }
 </style>

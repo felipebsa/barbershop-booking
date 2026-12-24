@@ -44,13 +44,16 @@ def done(db: Session = Depends(get_db)) -> SchemaDone:
     tomorrow = midnight(today() + timedelta(days=1))
     month_start = midnight(today().replace(day=1))
 
-    def since(start):
-        return func.count().filter(Reservation.start_at >= start, Reservation.start_at < tomorrow)
-
-    day, week, month, total = db.execute(
-        select(since(midnight(today())), since(midnight(monday(today()))), since(month_start), func.count())
-        .select_from(Reservation)
-        .where(*finished)
+    cents = func.coalesce(func.sum(Reservation.price_cents), 0)
+    columns = []
+    for start in (midnight(today()), midnight(monday(today())), month_start):
+        period = (Reservation.start_at >= start, Reservation.start_at < tomorrow)
+        columns += [
+            func.count().filter(*period),
+            func.coalesce(func.sum(Reservation.price_cents).filter(*period), 0),
+        ]
+    day, day_cents, week, week_cents, month, month_cents, total, total_cents = db.execute(
+        select(*columns, func.count(), cents).select_from(Reservation).where(*finished)
     ).one()
     service_name = func.unnest(Reservation.services).label("service")
     by_service = db.execute(
@@ -64,5 +67,9 @@ def done(db: Session = Depends(get_db)) -> SchemaDone:
         week=week,
         month=month,
         total=total,
+        today_cents=day_cents,
+        week_cents=week_cents,
+        month_cents=month_cents,
+        total_cents=total_cents,
         month_by_service=[SchemaServiceCount(name=name, count=count) for name, count in by_service],
     )

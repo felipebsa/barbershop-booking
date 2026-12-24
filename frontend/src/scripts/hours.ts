@@ -116,7 +116,20 @@ function renderDaysOff(list: Schedule["days_off"]) {
         remove.disabled = true;
         try {
           await api(`/admin/days-off/${off.id}`, "DELETE");
-          say("Folga retirada. Os horários voltaram para a agenda.");
+          say("Folga retirada. Os horários voltaram para a agenda.", {
+            undo: async () => {
+              try {
+                const { start_date, end_date } = off;
+                const outside = await api<Outside[]>("/admin/days-off", "POST", { start_date, end_date });
+                say("Desfeito. A folga voltou.");
+                if (outside.length) warnOutside(outside);
+                await reloadDaysOff();
+                await reload();
+              } catch (error) {
+                fail(error);
+              }
+            },
+          });
           await reloadDaysOff();
           await reload();
         } catch (error) {

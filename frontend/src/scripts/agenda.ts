@@ -83,7 +83,7 @@ function renderWeek() {
   previous.disabled = week.week <= week.today;
   next.disabled = !week.last_week || week.week >= week.last_week;
 
-  const days = weekDays(week.week);
+  const days = weekDays(week.week).filter((day) => day >= week.today); // o que passou não ajuda o cliente
   const times = [...new Set(week.slots.map((slot) => timeOf(slot.start)))].sort();
   const open = week.slots.map((slot, index) => ({ ...slot, fits: fits(index) }));
   const free = (day: string) => open.filter((slot) => slot.fits && dayOf(slot.start) === day).length;

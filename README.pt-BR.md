@@ -50,6 +50,8 @@ Nome, WhatsApp, endereço, fotos e os prazos de atraso e desistência ficam em `
 
 Em **Serviços** fica também a contagem de serviços feitos. Cada reserva entra depois que o horário termina; toque nela e em **Não veio** para tirar uma falta, ou em um horário livre que já passou para anotar quem chegou sem marcar.
 
+A aba **Clientes** procura pelo apelido ou WhatsApp e mostra os próximos horários e as últimas visitas. Tocando em uma reserva dá para corrigir o nome ou o WhatsApp, marcar de novo e cancelar, com um botão para desfazer.
+
 Se o cliente resolver fazer mais alguma coisa na hora, toque na reserva e em **Adicionar serviço**. O preço soma, e o painel mostra quanto falta cobrar no local. O site não cobra de novo.
 
 ## Lembretes

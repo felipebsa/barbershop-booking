@@ -52,6 +52,21 @@ class SchemaOwnerBooking(BaseModel):
     every_weeks: Literal[0, 1, 2] = 0  # 0: só desta vez
 
 
+class SchemaClient(BaseModel):
+    nickname: Nickname
+    phone: Phone | None = None
+
+
+class SchemaClientFound(BaseModel):
+    code: str
+    nickname: str
+    phone: str | None
+    service_name: str
+    start: datetime
+    past: bool
+    missed: bool
+
+
 class SchemaMove(BaseModel):
     start: AwareDatetime
 

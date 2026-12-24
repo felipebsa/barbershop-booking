@@ -4,7 +4,7 @@ import pytest
 from jose import jwt
 
 from config import settings
-from routes import agenda, device, reminder, schedule, service
+from routes import agenda, client as clients, device, reminder, schedule, service
 from routes.auth import ensure_owner
 
 
@@ -29,7 +29,7 @@ def test_login_returns_a_working_token(client):
 
 
 def test_every_admin_route_requires_a_token(client):
-    routes = [r for router in (agenda.router, schedule.router, service.router, device.router, reminder.router) for r in router.routes]
+    routes = [r for router in (agenda.router, clients.router, schedule.router, service.router, device.router, reminder.router) for r in router.routes]
     assert len(routes) >= 12
     for route in routes:
         path = route.path.replace("{day_off_id}", "1").replace("{service_id}", "1")

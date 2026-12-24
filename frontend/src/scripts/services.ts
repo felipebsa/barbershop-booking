@@ -1,5 +1,6 @@
 // Serviços e preços, e a contagem do que já foi feito.
 import { api, type Service } from "./api";
+import { money } from "./format";
 import { icon } from "./icons";
 import { $, el, saveWith } from "./ui";
 
@@ -8,6 +9,10 @@ interface Done {
   week: number;
   month: number;
   total: number;
+  today_cents: number;
+  week_cents: number;
+  month_cents: number;
+  total_cents: number;
   month_by_service: { name: string; count: number }[];
 }
 
@@ -20,12 +25,18 @@ export async function loadServices() {
 
 export async function loadDone() {
   const done = await api<Done>("/admin/services/done");
-  const boxes: [string, number][] = [["Hoje", done.today], ["Na semana", done.week], ["No mês", done.month], ["Desde o começo", done.total]];
+  const boxes: [string, number, number][] = [
+    ["Hoje", done.today, done.today_cents],
+    ["Na semana", done.week, done.week_cents],
+    ["No mês", done.month, done.month_cents],
+    ["Desde o começo", done.total, done.total_cents],
+  ];
   $("done").replaceChildren(
-    ...boxes.map(([label, count]) =>
+    ...boxes.map(([label, count, cents]) =>
       el(
         "div",
         "flex flex-col-reverse justify-end gap-1 bg-paper py-4 pr-4",
+        el("dd", "num font-semibold", money(cents)),
         el("dt", "text-mute", label),
         el("dd", "num font-display text-4xl leading-none", String(count)),
       ),
