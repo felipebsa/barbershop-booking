@@ -4,6 +4,8 @@
 
 Site de agendamento para barbearia: calendário semanal, horário que duas pessoas não conseguem pegar ao mesmo tempo, pagamento no Pix opcional e painel do dono com login JWT. A marca da demonstração, Quinta Navalha, é inventada.
 
+**Demonstração:** [site](https://felipebsa.com.br/clientes/barbearia/) e [painel](https://felipebsa.com.br/clientes/barbearia/painel). Rodam sem servidor e podem estar atrás deste código.
+
 FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um serviço só: o FastAPI entrega também o site.
 
 **Situação:** testado sem pagamento e com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.

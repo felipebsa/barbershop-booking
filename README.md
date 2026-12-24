@@ -4,6 +4,8 @@
 
 Booking website for a barbershop: a weekly calendar, slots that two people can't take at once, optional payment with Pix (Brazil's instant payment), and an owner dashboard with JWT login. The demo brand, Quinta Navalha, is made up.
 
+**Demo:** [website](https://felipebsa.com.br/clientes/barbearia/) and [dashboard](https://felipebsa.com.br/clientes/barbearia/painel). They run with no server, and may be behind this code.
+
 FastAPI and PostgreSQL in the back, Astro and Tailwind CSS in the front. In production it is a single service: FastAPI also serves the pages.
 
 **Status:** tested without payment and with a simulated Pix. The Mercado Pago integration follows their documentation and has not been tested with a real account yet.
