@@ -17,6 +17,7 @@ from routes.agenda import router as agenda_router
 from routes.auth import ensure_owner
 from routes.auth import router as auth_router
 from routes.booking import router as booking_router
+from routes.client import router as client_router
 from routes.device import router as device_router
 from routes.reminder import router as reminder_router
 from routes.schedule import router as schedule_router
@@ -82,6 +83,7 @@ def health():
 app.include_router(auth_router)
 app.include_router(booking_router)
 app.include_router(agenda_router)
+app.include_router(client_router)
 app.include_router(schedule_router)
 app.include_router(service_router)
 app.include_router(reminder_router)

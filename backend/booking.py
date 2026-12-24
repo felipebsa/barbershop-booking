@@ -313,6 +313,28 @@ def cancel_by_owner(db: Session, code: str, refund: bool) -> Reservation:
     return reservation
 
 
+def restore_by_owner(db: Session, code: str) -> None:
+    reservation = get_locked(db, code)
+    if reservation.status == Status.CONFIRMED:
+        return  # toque duplo no botão
+    if reservation.status != Status.CANCELED or reservation.client_canceled_at:
+        raise BookingError("Este cancelamento não dá para desfazer. Marque o cliente de novo.")
+    start, end = reservation.start_at, reservation.end_at
+    inside = select(Slot).where(Slot.start_at < end, Slot.end_at > start)
+    if db.scalar(inside.limit(1)):
+        slots = _lock_free(db, inside, start)
+        if not slots or slots[-1].end_at != end:
+            raise BookingError("Esse horário já foi ocupado. Marque o cliente em outro.")
+    else:
+        # Fora dos ajustes, o horário sumiu da agenda quando a reserva foi cancelada.
+        slots = [Slot(start_at=start, end_at=end, kind=Kind.EXTRA)]
+        db.add_all(slots)
+    for slot in slots:
+        slot.reservation_id = reservation.id
+    reservation.status = Status.CONFIRMED
+    db.commit()
+
+
 def client_can_cancel(reservation: Reservation) -> bool:
     """Sem pagamento, até a hora marcada: horário vago avisado em cima ainda é melhor que falta."""
     if reservation.status != Status.CONFIRMED:

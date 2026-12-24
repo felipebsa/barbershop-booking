@@ -61,10 +61,7 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
 
   <main>
     <section id="agenda" class="px-5 pt-20 pb-24 md:px-10 md:pt-28">
-      <div id="booked" class="appear mb-12 grid justify-items-start gap-4 bg-navy px-5 py-5 text-lg font-semibold text-white" hidden>
-        <p id="booked-text" role="status"></p>
-        <button id="booked-cancel" class="btn min-h-12 bg-white text-night" type="button"></button>
-      </div>
+      <ul id="booked" class="mb-12 grid gap-2 text-lg font-semibold text-white" role="status" hidden></ul>
 
       <div class="grid gap-x-16 gap-y-8 md:grid-cols-[1fr_1.6fr]">
         <div>
@@ -100,9 +97,9 @@ const instagram = b.instagram && `https://www.instagram.com/${b.instagram}/`;
           <span class="with-icon"><span class="size-5 rounded-xs bg-card"></span>livre</span>
           <span class="with-icon text-mute"><span class="line-through">00:00</span>ocupado</span>
         </p>
-        <div id="day-tabs" class="mb-5 grid grid-cols-7 gap-1 min-[56rem]:hidden"></div>
+        <div id="day-tabs" class="mb-5 grid auto-cols-fr grid-flow-col gap-1 min-[56rem]:hidden"></div>
         <p id="week-empty" class="mb-6" hidden>Nenhum horário livre nesta semana para este serviço.</p>
-        <div id="week-grid" class="min-[56rem]:grid min-[56rem]:grid-cols-7 min-[56rem]:gap-3"></div>
+        <div id="week-grid" class="min-[56rem]:grid min-[56rem]:auto-cols-fr min-[56rem]:grid-flow-col min-[56rem]:gap-3"></div>
         <p id="rules" class="mt-8 max-w-[60ch] text-mute"></p>
       </div>
       <noscript><p class="mt-10">A agenda precisa de JavaScript ligado no navegador.</p></noscript>

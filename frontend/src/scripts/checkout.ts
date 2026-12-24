@@ -8,18 +8,39 @@ interface Options {
   payment: Payment;
 }
 
-const STORAGE = "reserva";
+// Os códigos das reservas deste aparelho. Quem marca para si e para o filho tem duas.
+const STORAGE = "reservas";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const sheet = $<HTMLDialogElement>("checkout");
 const form = $<HTMLFormElement>("checkout-form");
 const error = $("checkout-error");
 
 let reservation: Reservation;
+let booked: Reservation[] = [];
 let options: Options;
 let onChange = () => {};
 let deadline = 0;
 let ticking = 0;
 let polling = 0;
+
+function savedCodes(): string[] {
+  const old = localStorage.getItem("reserva"); // antes só a última era lembrada
+  if (old) {
+    localStorage.removeItem("reserva");
+    keepCodes([old]);
+  }
+  try {
+    const codes = JSON.parse(localStorage.getItem(STORAGE) ?? "[]");
+    return Array.isArray(codes) ? codes : [];
+  } catch {
+    return [];
+  }
+}
+function keepCodes(codes: string[]) {
+  localStorage.setItem(STORAGE, JSON.stringify(codes));
+}
+const remember = (code: string) => keepCodes([...new Set([...savedCodes(), code])]);
+const forget = (code: string) => keepCodes(savedCodes().filter((saved) => saved !== code));
 
 const MESSAGES: Partial<Record<Reservation["status"], [string, string]>> = {
   expired: ["O tempo acabou", "O horário voltou para a agenda e nada foi cobrado. Se você já pagou, espere um instante: o Pix é conferido e devolvido se o horário tiver sido ocupado."],
@@ -68,9 +89,9 @@ function render() {
     ticking = window.setInterval(tick, 250);
     if (status === "awaiting_pix") polling = window.setTimeout(poll, 2500);
   } else if (status === "confirmed") {
-    showBooked();
+    showBooked([...booked.filter((r) => r.code !== reservation.code), reservation]);
   } else {
-    localStorage.removeItem(STORAGE);
+    forget(reservation.code);
   }
 }
 
@@ -110,7 +131,7 @@ export function openReservation(fresh: Reservation, settings: Options, changed: 
   reservation = fresh;
   options = settings;
   onChange = changed;
-  localStorage.setItem(STORAGE, fresh.code);
+  remember(fresh.code);
   error.hidden = true;
   render();
   sheet.showModal();
@@ -118,57 +139,66 @@ export function openReservation(fresh: Reservation, settings: Options, changed: 
 
 /** Quem vai ao aplicativo do banco e volta pode encontrar a página recarregada. */
 export async function resumeReservation(settings: Options, changed: () => void) {
-  const code = localStorage.getItem(STORAGE);
-  if (!code) return;
-  try {
-    const saved = await api<Reservation>(`/reservations/${code}`);
-    options = settings;
-    if (saved.status === "confirmed") {
-      reservation = saved;
-      onChange = changed;
-      showBooked();
-    } else {
-      openReservation(saved, settings, changed);
+  options = settings;
+  onChange = changed;
+  const found = await Promise.all(
+    savedCodes().map((code) =>
+      api<Reservation>(`/reservations/${code}`).catch((problem: ApiError) => {
+        if (problem.status === 404) forget(code);
+      }),
+    ),
+  );
+  const saved = found.filter((r) => !!r);
+  const over = saved.filter((r) => r.status === "confirmed" && Date.parse(r.end) < Date.now());
+  over.forEach((r) => forget(r.code));
+  showBooked(saved.filter((r) => r.status === "confirmed" && !over.includes(r)));
+  const unfinished = saved.find((r) => r.status !== "confirmed");
+  if (unfinished) openReservation(unfinished, settings, changed);
+}
+
+function showBooked(list: Reservation[]) {
+  booked = list.sort((a, b) => a.start.localeCompare(b.start));
+  $("booked").hidden = !booked.length;
+  $("booked").replaceChildren(...booked.map(bookedRow));
+}
+
+function bookedRow(item: Reservation) {
+  const row = document.createElement("li");
+  row.className = "appear grid justify-items-start gap-4 bg-navy px-5 py-5";
+  const text = document.createElement("p");
+  text.textContent = `${item.nickname}, seu horário é ${longDay(dayOf(item.start))}, às ${timeOf(item.start)}.`;
+  row.append(text);
+  if (!item.can_cancel) return row;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn min-h-12 bg-white text-night";
+  setLabel(button, "calendar-x", "Desmarcar");
+  button.addEventListener("click", async () => {
+    if (!button.dataset.sure) {
+      button.dataset.sure = "1";
+      setLabel(button, "calendar-x", "Toque de novo para desmarcar");
+      return;
     }
-  } catch (problem) {
-    if ((problem as ApiError).status === 404) localStorage.removeItem(STORAGE);
-  }
+    button.disabled = true;
+    try {
+      const { status } = await api<Reservation>(`/reservations/${item.code}/cancel`, "POST");
+      forget(item.code);
+      booked = booked.filter((r) => r !== item);
+      button.remove();
+      text.textContent =
+        status === "canceled" ? "Horário desmarcado. Se quiser, escolha outro abaixo." : "Horário desmarcado. O Pix está voltando para a sua conta.";
+      onChange();
+    } catch (problem) {
+      const { message, status } = problem as ApiError;
+      text.textContent = message;
+      button.hidden = status !== 0; // sem internet, dá para tentar de novo
+    }
+    button.disabled = false;
+  });
+  row.append(button);
+  return row;
 }
-
-function showBooked() {
-  const past = Date.parse(reservation.end) < Date.now();
-  if (past) localStorage.removeItem(STORAGE);
-  $("booked").hidden = past;
-  $("booked-text").textContent =
-    `${reservation.nickname}, seu horário é ${longDay(dayOf(reservation.start))}, às ${timeOf(reservation.start)}.`;
-  const cancel = $("booked-cancel");
-  cancel.hidden = !reservation.can_cancel;
-  cancel.dataset.sure = "";
-  setLabel(cancel, "calendar-x", "Desmarcar");
-}
-
-$("booked-cancel").addEventListener("click", async (event) => {
-  const button = event.currentTarget as HTMLButtonElement;
-  if (!button.dataset.sure) {
-    button.dataset.sure = "1";
-    setLabel(button, "calendar-x", "Toque de novo para desmarcar");
-    return;
-  }
-  button.disabled = true;
-  try {
-    reservation = await api<Reservation>(`/reservations/${reservation.code}/cancel`, "POST");
-    localStorage.removeItem(STORAGE);
-    button.hidden = true;
-    $("booked-text").textContent =
-      reservation.status === "canceled" ? "Horário desmarcado. Se quiser, escolha outro abaixo." : "Horário desmarcado. O Pix está voltando para a sua conta.";
-    onChange();
-  } catch (problem) {
-    const { message, status } = problem as ApiError;
-    $("booked-text").textContent = message;
-    button.hidden = status !== 0; // sem internet, dá para tentar de novo
-  }
-  button.disabled = false;
-});
 
 async function submit(button: HTMLButtonElement, action: () => Promise<Reservation>) {
   error.hidden = true;
@@ -227,7 +257,7 @@ async function close() {
   clearTimeout(polling);
   sheet.close();
   if (reservation.status === "held" || reservation.status === "awaiting_pix") {
-    localStorage.removeItem(STORAGE);
+    forget(reservation.code);
     await api(`/reservations/${reservation.code}`, "DELETE").catch(() => {});
     onChange();
   }

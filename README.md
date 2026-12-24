@@ -50,6 +50,8 @@ Shop name, WhatsApp, address, photos and the cancellation rules are in `frontend
 
 **Serviços** also counts the services done. A booking is counted once its time is over; tap it and choose **Não veio** for a no-show, or tap a past free slot to record a walk-in.
 
+**Clientes** (customers) searches by nickname or WhatsApp and shows upcoming bookings and past visits. Tap a booking to fix the name or WhatsApp, book the same customer again, or cancel it, with an undo button.
+
 If the customer decides to add something on the spot, tap the booking and **Adicionar serviço** (add service). Prices add up and the dashboard shows what is left to charge at the shop. The site does not charge again.
 
 ## Reminders

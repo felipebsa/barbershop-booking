@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -42,6 +42,22 @@ def week(start: Day | None = None, db: Session = Depends(get_db)):
     days_off = db.scalars(
         select(DayOff).where(DayOff.start_date <= last, DayOff.end_date >= first)
     ).all()
+    phones = {r.phone for _, r in rows if r and r.phone}
+    missed = dict(
+        db.execute(
+            select(Reservation.phone, func.count())
+            .where(Reservation.phone.in_(phones), Reservation.status == Status.NO_SHOW)
+            .group_by(Reservation.phone)
+        )
+        .tuples()
+        .all()
+    )
+    canceled = db.scalars(
+        select(Reservation)
+        .where(Reservation.client_canceled_at.is_not(None), Reservation.start_at > now())
+        .order_by(Reservation.client_canceled_at.desc())
+        .limit(20)
+    )
     refunds = db.scalars(select(Reservation).where(Reservation.status == Status.REFUND_PENDING))
     return {
         "week": first,
@@ -66,6 +82,7 @@ def week(start: Day | None = None, db: Session = Depends(get_db)):
                     "paid": r.paid_at is not None,
                     "due_cents": r.price_cents - r.paid_cents,  # negativo: troco para o cliente
                     "regular_id": r.regular_id,
+                    "missed": missed.get(r.phone, 0),
                 },
             }
             for slot, r in rows
@@ -79,6 +96,10 @@ def week(start: Day | None = None, db: Session = Depends(get_db)):
                 "hours": hours and SchemaHours.model_validate(hours),
             }
             for day, hours in hours_between(db, first, last).items()
+        ],
+        "canceled_by_client": [
+            {"nickname": r.nickname, "start": local(r.start_at), "at": r.client_canceled_at}
+            for r in canceled
         ],
         "refunds_pending": [
             {"nickname": r.nickname, "price_cents": r.paid_cents, "start": local(r.start_at)}
@@ -168,6 +189,12 @@ def change_services(code: str, data: SchemaChangeServices, db: Session = Depends
 @router.post("/reservations/{code}/cancel")
 def cancel(code: str, data: SchemaCancel, db: Session = Depends(get_db)):
     return {"status": booking.cancel_by_owner(db, code, data.refund).status}
+
+
+@router.post("/reservations/{code}/restore", status_code=204)
+def restore(code: str, db: Session = Depends(get_db)) -> None:
+    """Desfaz o cancelamento, se ninguém pegou o horário nesse meio-tempo."""
+    booking.restore_by_owner(db, code)
 
 
 @router.post("/reservations/{code}/attendance", status_code=204)

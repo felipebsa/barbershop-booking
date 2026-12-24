@@ -1,24 +1,24 @@
 // A janela de um horário: marcar alguém, ou cuidar de quem já marcou.
-import { api, type Service } from "./api";
+import { api, type ApiError, type Service } from "./api";
 import { dayOf, dayTitle, longDay, money, phoneLabel, shortDate, tidyPhone, timeOf } from "./format";
 import { reloadRegulars } from "./hours";
 import { setLabel } from "./icons";
 import { services } from "./services";
-import { $, el, onSecondTap, say } from "./ui";
-import { type Booking, run, type Slot, startMoving, toggleSlot, week, whatsappTo } from "./week";
+import { $, el, fail, onSecondTap, say } from "./ui";
+import { type Again, type Booking, run, type Slot, startAgain, startMoving, toggleSlot, week, whatsappTo } from "./week";
 
 const sheet = $<HTMLDialogElement>("slot-sheet");
 const bookForm = $<HTMLFormElement>("book-form");
 const servicesForm = $<HTMLFormElement>("services-form");
+const fixForm = $<HTMLFormElement>("fix-form");
 let selected: Slot;
 
-function pages(services: boolean) {
-  $("slot-main").hidden = services;
-  servicesForm.hidden = !services;
+function page(open: HTMLElement) {
+  for (const part of [$("slot-main"), servicesForm, fixForm]) part.hidden = part !== open;
   sheet.scrollTop = 0;
 }
 
-export function openSlot(slot: Slot) {
+export function openSlot(slot: Slot, client?: Again) {
   selected = slot;
   const booking = slot.reservation;
   const past = slot.start < week.now;
@@ -37,6 +37,12 @@ export function openSlot(slot: Slot) {
   (bookForm.elements.namedItem("service_id") as HTMLSelectElement).replaceChildren(
     ...offered.map((s) => new Option(`${s.name}, ${money(s.price_cents)}`, String(s.id))),
   );
+  if (client) {
+    (bookForm.elements.namedItem("nickname") as HTMLInputElement).value = client.nickname ?? "";
+    (bookForm.elements.namedItem("phone") as HTMLInputElement).value = client.phone ? phoneLabel(client.phone) : "";
+    const same = offered.find((s) => client.services.includes(s.name));
+    if (same) (bookForm.elements.namedItem("service_id") as HTMLSelectElement).value = String(same.id);
+  }
   $("slot-close").hidden = !!booking || past;
 
   const chat = $<HTMLAnchorElement>("slot-whatsapp");
@@ -49,6 +55,11 @@ export function openSlot(slot: Slot) {
   $("slot-services").hidden = !confirmed;
   $("slot-move").hidden = !confirmed || past;
   $("slot-missed").hidden = !booking || !past;
+  $("slot-again").hidden = !booking || !past;
+  $("slot-fix").hidden = !booking;
+  const before = (booking?.missed ?? 0) - (missed ? 1 : 0);
+  $("slot-missed-before").hidden = before < 1;
+  $("slot-missed-before").querySelector("span")!.textContent = `Já faltou ${before} ${before === 1 ? "vez" : "vezes"}`;
   setLabel($("slot-missed"), missed ? "check" : "user-round-x", missed ? "Veio, sim" : "Não veio");
 
   const cancelable = confirmed && (!past || booking.paid);
@@ -62,13 +73,13 @@ export function openSlot(slot: Slot) {
     $(id).dataset.sure = "";
     setLabel($(id), symbol, label);
   }
-  pages(false);
+  page($("slot-main"));
   if (!sheet.open) sheet.showModal();
 }
 
 function showDetails(booking: Booking) {
   const due = booking.due_cents;
-  const pay = !booking.paid ? `${money(due)}, cobrar na hora`
+  const pay = !booking.paid ? `${money(due)}${booking.end <= week.now ? "" : ", cobrar na hora"}`
     : due > 0 ? `Falta ${money(due)}, cobrar na hora`
     : due < 0 ? `Pago. Troco de ${money(-due)}`
     : `${money(booking.price_cents)}, já pago`;
@@ -112,9 +123,9 @@ $("slot-services").addEventListener("click", () => {
   const list = services.filter((s) => s.active || current.includes(s.name));
   $("services-options").replaceChildren(...list.map((s) => serviceOption(s, current)));
   refreshTotal();
-  pages(true);
+  page(servicesForm);
 });
-$("services-back").addEventListener("click", () => pages(false));
+$("services-back").addEventListener("click", () => page($("slot-main")));
 servicesForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const { code, nickname } = selected.reservation!;
@@ -126,28 +137,68 @@ servicesForm.addEventListener("submit", (event) => {
   });
 });
 
+// Corrigir nome ou WhatsApp
+
+const fixField = (name: string) => fixForm.elements.namedItem(name) as HTMLInputElement;
+$("slot-fix").addEventListener("click", () => {
+  const booking = selected.reservation!;
+  fixField("nickname").value = booking.nickname!;
+  fixField("phone").value = booking.phone ? phoneLabel(booking.phone) : "";
+  $("fix-regular").hidden = !booking.regular_id;
+  $("fix-error").hidden = true;
+  page(fixForm);
+});
+$("fix-back").addEventListener("click", () => page($("slot-main")));
+fixField("phone").addEventListener("change", () => (fixField("phone").value = tidyPhone(fixField("phone").value)));
+fixForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await api(`/admin/reservations/${selected.reservation!.code}/client`, "PUT", {
+      nickname: fixField("nickname").value,
+      phone: fixField("phone").value || null,
+    });
+  } catch (error) {
+    if ((error as ApiError).status === 401) return fail(error);
+    $("fix-error").textContent = (error as Error).message; // a janela continua aberta para corrigir
+    $("fix-error").hidden = false;
+    return;
+  }
+  sheet.close();
+  run(reloadRegulars, "Dados corrigidos.");
+});
+$("slot-again").addEventListener("click", () => {
+  sheet.close();
+  startAgain(selected.reservation!);
+});
+
 // Marcar
 
 const phone = bookForm.elements.namedItem("phone") as HTMLInputElement;
 phone.addEventListener("change", () => (phone.value = tidyPhone(phone.value)));
-bookForm.addEventListener("submit", (event) => {
+bookForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const submit = $<HTMLButtonElement>("book-submit").closest("button")!;
   const data = new FormData(bookForm);
   const nickname = String(data.get("nickname"));
   const { start } = selected;
   const past = start < week.now;
-  sheet.close();
-  run(async () => {
-    const { failed } = await api<{ failed: string[] }>("/admin/reservations", "POST", {
+  let failed: string[];
+  submit.disabled = true;
+  try {
+    ({ failed } = await api<{ failed: string[] }>("/admin/reservations", "POST", {
       service_id: Number(data.get("service_id")),
       every_weeks: past ? 0 : Number(data.get("every_weeks")),
       start,
       nickname,
       phone: data.get("phone") || null,
-    });
-    say(failed.length ? `${nickname} marcado. Ficou sem vaga em ${failed.map(shortDate).join(", ")}.` : `${nickname} ${past ? "anotado" : "marcado"}.`);
-    await reloadRegulars();
-  });
+    }));
+  } catch (error) {
+    return fail(error); // a janela continua aberta, com o que já foi digitado
+  } finally {
+    submit.disabled = false;
+  }
+  sheet.close();
+  run(reloadRegulars, failed.length ? `${nickname} marcado. Ficou sem vaga em ${failed.map(shortDate).join(", ")}.` : `${nickname} ${past ? "anotado" : "marcado"}.`);
 });
 
 // Cuidar da reserva
@@ -169,12 +220,15 @@ $("slot-move").addEventListener("click", () => {
 });
 function cancel(refund: boolean) {
   sheet.close();
+  const { code, nickname } = selected.reservation!;
+  const undo = () => run(() => api(`/admin/reservations/${code}/restore`, "POST"), `${nickname} voltou para a agenda.`);
   run(async () => {
-    const { status } = await api<{ status: string }>(`/admin/reservations/${selected.reservation!.code}/cancel`, "POST", { refund });
+    const { status } = await api<{ status: string }>(`/admin/reservations/${code}/cancel`, "POST", { refund });
     say(
       status === "refunded" ? "Reserva cancelada e Pix devolvido."
       : status === "refund_pending" ? "Reserva cancelada. A devolução do Pix está em andamento."
-      : "Reserva cancelada.",
+      : `Reserva de ${nickname} cancelada.`,
+      { undo: status === "canceled" ? undo : undefined }, // Pix devolvido não tem volta
     );
   });
 }

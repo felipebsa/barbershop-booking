@@ -1,5 +1,6 @@
 import { loadAlerts, turnOff } from "./alerts";
 import { api, ApiError, clearToken, saveToken } from "./api";
+import "./clients";
 import { loadHours } from "./hours";
 import "./install";
 import { loadReminders } from "./reminders";
