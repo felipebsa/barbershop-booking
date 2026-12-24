@@ -8,6 +8,18 @@ FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um
 
 **Situação:** testado sem pagamento e com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.
 
+**Demonstração:** [site](https://felipebsa.com.br/clientes/barbearia/index.html) e [painel](https://felipebsa.com.br/clientes/barbearia/painel.html) (qualquer senha entra), na cópia que fica no [felipebsa-site](https://github.com/felipebsa/felipebsa-site). Ela pode estar atrás deste código.
+
+## Telas
+
+Os clientes são inventados. A primeira tela é o painel do dono, com as reservas da semana.
+
+![Painel do dono com as reservas da semana](.github/assets/screenshots/dashboard.png)
+
+| Site | Escolha do serviço e do horário |
+|---|---|
+| ![Site](.github/assets/screenshots/site.png) | ![Escolha do serviço e do horário](.github/assets/screenshots/booking.png) |
+
 ## Rodar no computador
 
 Só com o Docker aberto:

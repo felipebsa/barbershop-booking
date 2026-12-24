@@ -8,6 +8,18 @@ FastAPI and PostgreSQL in the back, Astro and Tailwind CSS in the front. In prod
 
 **Status:** tested without payment and with a simulated Pix. The Mercado Pago integration follows their documentation and has not been tested with a real account yet.
 
+**Demo:** [website](https://felipebsa.com.br/clientes/barbearia/index.html) and [dashboard](https://felipebsa.com.br/clientes/barbearia/painel.html) (any password works), in the copy that lives in [felipebsa-site](https://github.com/felipebsa/felipebsa-site). It may be behind this code.
+
+## Screenshots
+
+The interface is in Portuguese, and the customers are made up. The first screen is the owner dashboard, with the bookings of the week.
+
+![Owner dashboard with the week of bookings](.github/assets/screenshots/dashboard.png)
+
+| Website | Choosing a service and a time |
+|---|---|
+| ![Website](.github/assets/screenshots/site.png) | ![Choosing a service and a time](.github/assets/screenshots/booking.png) |
+
 ## Run it on your computer
 
 With Docker open:
