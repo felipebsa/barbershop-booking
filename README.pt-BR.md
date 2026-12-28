@@ -8,7 +8,7 @@ FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um
 
 **Situação:** testado sem pagamento e com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.
 
-**Demonstração:** [site](https://barbearia-production-c437e2b9.up.railway.app) e [painel](https://barbearia-production-c437e2b9.up.railway.app/painel/), que pede o login do dono. Para conhecer o painel, use a [cópia estática](https://felipebsa.com.br/clientes/barbearia/painel.html) (qualquer senha entra). Ela pode estar atrás deste código.
+**Demonstração:** [site](https://barbearia-production-c437e2b9.up.railway.app) e [painel](https://barbearia-production-c437e2b9.up.railway.app/painel/), que pede o login do dono.
 
 ## Telas
 
@@ -149,7 +149,3 @@ Tudo na conta Mercado Pago do dono da barbearia, que precisa ter uma chave Pix c
 3. No Railway: `PAYMENT_PROVIDER=mercadopago`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_PAYER_EMAIL`.
 4. Para testar antes, use o token de teste com `MP_TEST=true`. O cancelamento de cobrança não funciona com token de teste, então a reserva não paga demora 2 minutos a mais para soltar.
 5. Faça uma reserva real de valor baixo, confira o saldo e cancele pelo painel para testar a devolução.
-
-## Demonstração estática no Netlify
-
-A pasta `demo/` tem uma versão do site e do painel que roda sem servidor nem banco. O `netlify.toml` já aponta o Netlify para ela. É uma foto do momento: não muda quando `frontend/` muda.
