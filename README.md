@@ -8,7 +8,7 @@ FastAPI and PostgreSQL in the back, Astro and Tailwind CSS in the front. In prod
 
 **Status:** tested without payment and with a simulated Pix. The Mercado Pago integration follows their documentation and has not been tested with a real account yet.
 
-**Demo:** [website](https://barbearia-production-c437e2b9.up.railway.app) and [dashboard](https://barbearia-production-c437e2b9.up.railway.app/painel/), which asks for the owner's login. To look around the dashboard, use the [static copy](https://felipebsa.com.br/clientes/barbearia/painel.html) (any password works). It may be behind this code.
+**Demo:** [website](https://barbearia-production-c437e2b9.up.railway.app) and [dashboard](https://barbearia-production-c437e2b9.up.railway.app/painel/), which asks for the owner's login.
 
 ## Screenshots
 
@@ -149,7 +149,3 @@ Everything is in the shop owner's Mercado Pago account, which needs a registered
 3. On Railway: `PAYMENT_PROVIDER=mercadopago`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_PAYER_EMAIL`.
 4. To test first, use the test token with `MP_TEST=true`. Cancelling a charge does not work with a test token, so an unpaid booking takes 2 more minutes to be released.
 5. Make a real low-value booking, check the balance and cancel it from the dashboard to test the refund.
-
-## Static demo on Netlify
-
-The `demo/` folder has a version of the site and dashboard that runs with no server or database. `netlify.toml` already points Netlify to it. It is a snapshot, so it does not update when `frontend/` changes.
