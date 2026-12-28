@@ -8,7 +8,7 @@ FastAPI and PostgreSQL in the back, Astro and Tailwind CSS in the front. In prod
 
 **Status:** tested without payment and with a simulated Pix. The Mercado Pago integration follows their documentation and has not been tested with a real account yet.
 
-**Demo:** [website](https://felipebsa.com.br/clientes/barbearia/index.html) and [dashboard](https://felipebsa.com.br/clientes/barbearia/painel.html) (any password works), in the copy that lives in [felipebsa-site](https://github.com/felipebsa/felipebsa-site). It may be behind this code.
+**Demo:** [website](https://barbearia-production-c437e2b9.up.railway.app) and [dashboard](https://barbearia-production-c437e2b9.up.railway.app/painel/), which asks for the owner's login. To look around the dashboard, use the [static copy](https://felipebsa.com.br/clientes/barbearia/painel.html) (any password works). It may be behind this code.
 
 ## Screenshots
 

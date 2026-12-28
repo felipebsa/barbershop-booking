@@ -8,7 +8,7 @@ FastAPI e PostgreSQL atrás, Astro e Tailwind CSS na frente. Em produção é um
 
 **Situação:** testado sem pagamento e com Pix simulado. A integração com o Mercado Pago foi escrita pela documentação e ainda não foi testada com conta real.
 
-**Demonstração:** [site](https://felipebsa.com.br/clientes/barbearia/index.html) e [painel](https://felipebsa.com.br/clientes/barbearia/painel.html) (qualquer senha entra), na cópia que fica no [felipebsa-site](https://github.com/felipebsa/felipebsa-site). Ela pode estar atrás deste código.
+**Demonstração:** [site](https://barbearia-production-c437e2b9.up.railway.app) e [painel](https://barbearia-production-c437e2b9.up.railway.app/painel/), que pede o login do dono. Para conhecer o painel, use a [cópia estática](https://felipebsa.com.br/clientes/barbearia/painel.html) (qualquer senha entra). Ela pode estar atrás deste código.
 
 ## Telas
 
